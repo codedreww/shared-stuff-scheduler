@@ -53,7 +53,6 @@ To reset back to the seeded example data, clear the site's `localStorage` (key `
 Keeping the booking rules in a small pure module (`src/lib/booking.ts`), separate from both the UI components and `localStorage`.
 
 - The overlap and validation logic is easy to read and test on its own without mounting React or mocking storage.
-- The UI cannot bypass the rules because `src/lib/store.ts` calls `validateBooking` on fresh state before every save.
 - If this were moved behind an API later, the same rule module could run on the server without changes.
 
 ## If I had more time
