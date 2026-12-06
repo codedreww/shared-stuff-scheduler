@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { barFor, draftRange, firstFreeDraft, slotAt } from "@/lib/timeline";
+import { barFor, draftRange, firstFreeDraft, rangeDays, shiftDate, slotAt } from "@/lib/timeline";
 
 const RANGE = "2026-12-07";
 
@@ -130,5 +130,26 @@ describe("firstFreeDraft", () => {
     const bookings = [busy("2026-12-01T09:00", "2026-12-30T12:00")];
     expect(firstFreeDraft("van", "2026-12-08", 3, bookings, now)?.start).toBe("2026-12-08T09:00");
     expect(firstFreeDraft("van", "2026-11-30", 3, [], now)).toBeNull();
+  });
+});
+
+describe("shiftDate and rangeDays", () => {
+  it("moves across month and year ends, both ways", () => {
+    expect(shiftDate("2026-12-31", 1)).toBe("2027-01-01");
+    expect(shiftDate("2026-12-06", 7)).toBe("2026-12-13");
+    expect(shiftDate("2026-12-06", -7)).toBe("2026-11-29");
+  });
+
+  it("lists seven days from any start day, not just a Monday", () => {
+    expect(rangeDays("2026-12-06", 7)).toEqual([
+      "2026-12-06",
+      "2026-12-07",
+      "2026-12-08",
+      "2026-12-09",
+      "2026-12-10",
+      "2026-12-11",
+      "2026-12-12",
+    ]);
+    expect(rangeDays("2026-12-29", 7).at(-1)).toBe("2027-01-04");
   });
 });

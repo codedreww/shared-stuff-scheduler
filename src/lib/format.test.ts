@@ -71,6 +71,10 @@ describe("formatWeekRange", () => {
   it("shares the month and year when it can", () => {
     expect(formatWeekRange("2026-12-07")).toBe("7 – 13 Dec 2026");
   });
+  it("starts on any day, not just a Monday", () => {
+    expect(formatWeekRange("2026-12-06")).toBe("6 – 12 Dec 2026");
+    expect(formatWeekRange("2026-12-29")).toBe("29 Dec 2026 – 4 Jan 2027");
+  });
   it("names both months across a month boundary", () => {
     expect(formatWeekRange("2026-11-30")).toBe("30 Nov – 6 Dec 2026");
   });

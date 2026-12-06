@@ -7,14 +7,15 @@ import { TimelineRow, WEEK_DAYS, type RowContext } from "@/components/TimelineRo
 import { toDateKey } from "@/lib/booking";
 import type { Booking, Category, Item, User } from "@/lib/booking";
 import { dateKeyToDate, formatWeekRange } from "@/lib/format";
-import { barFor } from "@/lib/timeline";
+import { barFor, rangeDays } from "@/lib/timeline";
 import { cn } from "@/lib/utils";
 
 export type TimelineGroup = { category: Category; items: Item[] };
 
 /**
- * The week at a glance: one row per item, grouped by category, seven day
- * columns from `weekStart` (a Monday), bars for bookings and a "now" line.
+ * Seven days at a glance: one row per item, grouped by category, seven day
+ * columns from `weekStart` (any day, usually today), bars for bookings and a
+ * "now" line.
  */
 export function Timeline(props: {
   weekStart: string;
@@ -33,12 +34,7 @@ export function Timeline(props: {
   const editHintId = useId();
   const today = toDateKey(now);
 
-  const days = useMemo(() => {
-    const first = dateKeyToDate(weekStart);
-    return Array.from({ length: WEEK_DAYS }, (_, i) =>
-      toDateKey(new Date(first.getFullYear(), first.getMonth(), first.getDate() + i)),
-    );
-  }, [weekStart]);
+  const days = useMemo(() => rangeDays(weekStart, WEEK_DAYS), [weekStart]);
 
   const todayIndex = days.indexOf(today);
   const nowPct =
@@ -48,7 +44,7 @@ export function Timeline(props: {
 
   const userMap = useMemo(() => new Map(users.map((u) => [u.id, u])), [users]);
 
-  // Only the bookings that show somewhere in this week, by item.
+  // Only the bookings that show somewhere in these seven days, by item.
   const byItem = useMemo(() => {
     const map = new Map<string, Booking[]>();
     for (const b of bookings) {
@@ -82,7 +78,7 @@ export function Timeline(props: {
       </span>
       <div
         role="table"
-        aria-label={`Bookings for the week of ${formatWeekRange(weekStart)}`}
+        aria-label={`Bookings for ${formatWeekRange(weekStart)}`}
         className="grid min-w-fit grid-cols-[16rem_minmax(38rem,1fr)]"
       >
         <div role="row" className="col-span-2 grid grid-cols-subgrid">

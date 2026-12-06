@@ -63,8 +63,8 @@ export function formatNights(count: number): string {
 }
 
 /**
- * The seven days from a Monday, written compactly:
- * "7 – 13 Dec 2026", "30 Nov – 6 Dec 2026", "28 Dec 2026 – 3 Jan 2027".
+ * Seven days from any start day, written compactly:
+ * "6 – 12 Dec 2026", "30 Nov – 6 Dec 2026", "28 Dec 2026 – 3 Jan 2027".
  */
 export function formatWeekRange(startDateKey: string): string {
   const first = dateKeyToDate(startDateKey);

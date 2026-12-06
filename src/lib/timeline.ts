@@ -142,3 +142,13 @@ export function firstFreeDraft(
   }
   return fallback;
 }
+
+/** A date key moved by whole days ("2026-12-31", 1 → "2027-01-01"). */
+export function shiftDate(dateKey: string, days: number): string {
+  return parseSlotKey(addHours(toSlotKey(dateKey, 12), 24 * days)).date;
+}
+
+/** The `count` date keys of a timeline range starting on `startDate`. */
+export function rangeDays(startDate: string, count: number): string[] {
+  return Array.from({ length: count }, (_, i) => shiftDate(startDate, i));
+}

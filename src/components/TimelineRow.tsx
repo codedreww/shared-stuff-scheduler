@@ -19,7 +19,7 @@ export type RowContext = {
   weekStart: string;
   days: string[]; // the seven date keys of the week
   now: Date;
-  nowPct: number | null; // where the "now" line sits, or null when not this week
+  nowPct: number | null; // where the "now" line sits, or null when today is not in view
   currentUserId: string;
   isAdmin: boolean;
   users: Map<string, User>;

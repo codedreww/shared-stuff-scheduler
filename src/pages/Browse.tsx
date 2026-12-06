@@ -1,5 +1,4 @@
 import { useCallback, useMemo, useRef, useState } from "react";
-import { startOfWeek } from "date-fns";
 import { ChevronLeft, ChevronRight, Plus, Search, SearchX, X } from "lucide-react";
 
 import { BookingDialog, type BookingDraft } from "@/components/BookingDialog";
@@ -23,28 +22,19 @@ import { useApp } from "@/lib/app-context";
 import { MAX_DAYS, isItemFree, toDateKey, toSlotKey } from "@/lib/booking";
 import type { Booking } from "@/lib/booking";
 import { cancelBooking } from "@/lib/store";
-import { dateKeyToDate, formatRange, formatWeekRange } from "@/lib/format";
-import { draftRange, firstFreeDraft } from "@/lib/timeline";
+import { formatRange, formatWeekRange } from "@/lib/format";
+import { draftRange, firstFreeDraft, shiftDate } from "@/lib/timeline";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
-
-/** "2026-12-07": the Monday of the week that `date` falls in. */
-function mondayOf(date: Date): string {
-  return toDateKey(startOfWeek(date, { weekStartsOn: 1 }));
-}
-
-/** A date key moved by whole days. */
-function shiftDays(dateKey: string, days: number): string {
-  const d = dateKeyToDate(dateKey);
-  return toDateKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() + days));
-}
 
 /** Find an item, see its week, and book it. */
 export function Browse() {
   const { state, currentUser, isAdmin, apply, browseCategoryId } = useApp();
   const now = useNow();
   const today = toDateKey(now);
-  const thisWeek = mondayOf(now);
+  // The timeline shows seven days from here; by default from today, so every
+  // day in view can be booked.
+  const thisWeek = today;
 
   const [query, setQuery] = useState("");
   const [categoryId, setCategoryId] = useState<string | null>(browseCategoryId);
@@ -54,7 +44,7 @@ export function Browse() {
   const [cancelTarget, setCancelTarget] = useState<Booking | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
-  const weekEnd = shiftDays(weekStart, 7);
+  const weekEnd = shiftDate(weekStart, 7);
   const filtersActive = query.trim() !== "" || categoryId !== null || freeOnly;
 
   const groups: TimelineGroup[] = useMemo(() => {
@@ -171,7 +161,7 @@ export function Browse() {
           ))}
           <span aria-hidden="true" className="mx-1 hidden w-px self-stretch bg-border sm:block" />
           <Chip pressed={freeOnly} onClick={() => setFreeOnly(!freeOnly)}>
-            Free this week
+            Free all 7 days
           </Chip>
         </div>
       </div>
@@ -182,18 +172,18 @@ export function Browse() {
             <Button
               variant="ghost"
               size="icon"
-              aria-label="Previous week"
+              aria-label="Previous 7 days"
               className="rounded-r-none"
-              onClick={() => setWeekStart(shiftDays(weekStart, -7))}
+              onClick={() => setWeekStart(shiftDate(weekStart, -7))}
             >
               <ChevronLeft />
             </Button>
             <Button
               variant="ghost"
               size="icon"
-              aria-label="Next week"
+              aria-label="Next 7 days"
               className="rounded-l-none border-l"
-              onClick={() => setWeekStart(shiftDays(weekStart, 7))}
+              onClick={() => setWeekStart(shiftDate(weekStart, 7))}
             >
               <ChevronRight />
             </Button>
