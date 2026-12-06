@@ -32,14 +32,12 @@ export function Browse() {
   const { state, currentUser, isAdmin, apply, browseCategoryId } = useApp();
   const now = useNow();
   const today = toDateKey(now);
-  // The timeline shows seven days from here; by default from today, so every
-  // day in view can be booked.
-  const thisWeek = today;
-
   const [query, setQuery] = useState("");
   const [categoryId, setCategoryId] = useState<string | null>(browseCategoryId);
   const [freeOnly, setFreeOnly] = useState(false);
-  const [weekStart, setWeekStart] = useState(thisWeek);
+  // The timeline shows seven days, a whole number of weeks from today (0 =
+  // starting today). Kept as an offset so the range follows the clock past midnight.
+  const [weekOffset, setWeekOffset] = useState(0);
   const [draft, setDraft] = useState<BookingDraft | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Booking | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -54,6 +52,7 @@ export function Browse() {
     setShowHint(false);
   }
 
+  const weekStart = shiftDate(today, weekOffset * 7);
   const weekEnd = shiftDate(weekStart, 7);
   const filtersActive = query.trim() !== "" || categoryId !== null || freeOnly;
 
@@ -87,7 +86,7 @@ export function Browse() {
   const openDraft = useCallback((next: BookingDraft, returnFocus: HTMLElement | null) => {
     returnFocus?.focus({ preventScroll: true });
     setDraft(next);
-  }, []);
+  }, [setDraft]);
 
   const onEdit = useCallback(
     (bookingId: string, returnFocus: HTMLElement | null) => openDraft({ bookingId }, returnFocus),
@@ -98,7 +97,7 @@ export function Browse() {
     returnFocus?.focus({ preventScroll: true });
     cancelledItemId.current = null;
     setCancelTarget(booking);
-  }, []);
+  }, [setCancelTarget]);
 
   /**
    * A new booking on the first day in view that is still bookable, or for an
@@ -215,7 +214,7 @@ export function Browse() {
               size="icon"
               aria-label="Previous 7 days"
               className="rounded-r-none"
-              onClick={() => setWeekStart(shiftDate(weekStart, -7))}
+              onClick={() => setWeekOffset((w) => w - 1)}
             >
               <ChevronLeft />
             </Button>
@@ -224,15 +223,15 @@ export function Browse() {
               size="icon"
               aria-label="Next 7 days"
               className="rounded-l-none border-l"
-              onClick={() => setWeekStart(shiftDate(weekStart, 7))}
+              onClick={() => setWeekOffset((w) => w + 1)}
             >
               <ChevronRight />
             </Button>
           </div>
           <Button
             variant="outline"
-            disabled={weekStart === thisWeek}
-            onClick={() => setWeekStart(thisWeek)}
+            disabled={weekOffset === 0}
+            onClick={() => setWeekOffset(0)}
           >
             Today
           </Button>

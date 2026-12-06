@@ -7,7 +7,7 @@ import { TimelineRow, WEEK_DAYS, type RowContext } from "@/components/TimelineRo
 import { toDateKey } from "@/lib/booking";
 import type { Booking, Category, Item, User } from "@/lib/booking";
 import { dateKeyToDate, formatWeekRange } from "@/lib/format";
-import { barFor, rangeDays } from "@/lib/timeline";
+import { rangeDays } from "@/lib/timeline";
 import { cn } from "@/lib/utils";
 
 export type TimelineGroup = { category: Category; items: Item[] };
@@ -44,17 +44,17 @@ export function Timeline(props: {
 
   const userMap = useMemo(() => new Map(users.map((u) => [u.id, u])), [users]);
 
-  // Only the bookings that show somewhere in these seven days, by item.
+  // Every booking, by item. Rows draw only the ones in view, but the drag
+  // preview checks for clashes against all of them.
   const byItem = useMemo(() => {
     const map = new Map<string, Booking[]>();
     for (const b of bookings) {
-      if (!barFor(b, weekStart, WEEK_DAYS)) continue;
       const list = map.get(b.itemId) ?? [];
       list.push(b);
       map.set(b.itemId, list);
     }
     return map;
-  }, [bookings, weekStart]);
+  }, [bookings]);
 
   const ctx: RowContext = {
     weekStart,

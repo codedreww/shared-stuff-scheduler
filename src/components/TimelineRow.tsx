@@ -34,7 +34,7 @@ export type RowContext = {
 export function TimelineRow(props: {
   item: Item;
   category: Category;
-  bookings: Booking[]; // this item's bookings
+  bookings: Booking[]; // all of this item's bookings, in view or not
   ctx: RowContext;
 }) {
   const { item, category, bookings, ctx } = props;
@@ -103,7 +103,9 @@ export function TimelineRow(props: {
 
   const preview = drag ? draftRange(drag.from, drag.to, now) : null;
   const previewBar = preview ? barFor(preview, weekStart, WEEK_DAYS) : null;
+  // Checked against every booking, so a return past the range still clashes.
   const previewClash = preview ? !isItemFree(item.id, preview.start, preview.end, bookings) : false;
+  const visible = bookings.filter((b) => barFor(b, weekStart, WEEK_DAYS));
 
   return (
     <div
@@ -189,7 +191,7 @@ export function TimelineRow(props: {
           />
         )}
 
-        {bookings.map((booking) => (
+        {visible.map((booking) => (
           <BookingBar key={booking.id} booking={booking} item={item} ctx={ctx} />
         ))}
 

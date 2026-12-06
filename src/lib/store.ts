@@ -6,7 +6,11 @@ import type {
   Booking,
   BookingRequest,
   Category,
+  CategoryColor,
+  CategoryIcon,
   Item,
+  ItemStatus,
+  Role,
   User,
 } from "@/lib/booking";
 
@@ -32,25 +36,111 @@ export const SESSION_KEY = "shared-stuff-scheduler:session";
 /** Ids of the people who have dismissed the "how to book" hint on Browse. */
 export const HINT_KEY = "shared-stuff-scheduler:browse-hint-dismissed";
 
-/** Used only when localStorage is unavailable (e.g. some private windows). */
+/** Used when localStorage is unavailable (e.g. some private windows) or full. */
 let memoryFallback: AppState | null = null;
 let memorySession: string | null = null;
 let memoryHintDismissed: string[] = [];
+/**
+ * Set once a save fails. From then on the memory copy is the truth, so a
+ * booking that could not be saved still blocks the same slot.
+ */
+let saveFailed = false;
+
+// Every allowed value of each union, so a typo in saved data is caught.
+// Typed as Records so adding a value to the union without listing it here fails to compile.
+const ROLES: Record<Role, true> = { employee: true, admin: true };
+const STATUSES: Record<ItemStatus, true> = { active: true, out_of_service: true };
+const ICONS: Record<CategoryIcon, true> = {
+  car: true,
+  projector: true,
+  satellite: true,
+  box: true,
+  laptop: true,
+  camera: true,
+  wrench: true,
+};
+const COLORS: Record<CategoryColor, true> = {
+  blue: true,
+  violet: true,
+  orange: true,
+  pink: true,
+  green: true,
+};
+
+type Row = Record<string, unknown>;
+
+function isRow(value: unknown): value is Row {
+  return typeof value === "object" && value !== null;
+}
+
+/** True when every named field of `row` is a string. */
+function hasStrings(row: Row, fields: string[]): boolean {
+  return fields.every((f) => typeof row[f] === "string");
+}
+
+/** True when `value` is one of the keys of `allowed`. */
+function isOneOf(value: unknown, allowed: Record<string, true>): boolean {
+  return typeof value === "string" && Object.hasOwn(allowed, value);
+}
+
+function isUser(u: unknown): u is User {
+  return isRow(u) && hasStrings(u, ["id", "name"]) && isOneOf(u.role, ROLES);
+}
+
+function isCategory(c: unknown): c is Category {
+  return (
+    isRow(c) &&
+    hasStrings(c, ["id", "name"]) &&
+    isOneOf(c.icon, ICONS) &&
+    isOneOf(c.color, COLORS)
+  );
+}
+
+function isItem(i: unknown): i is Item {
+  return (
+    isRow(i) &&
+    hasStrings(i, ["id", "code", "name", "categoryId", "description", "location"]) &&
+    isOneOf(i.status, STATUSES)
+  );
+}
+
+function isBooking(b: unknown): b is Booking {
+  return isRow(b) && hasStrings(b, ["id", "itemId", "userId", "start", "end"]);
+}
+
+/**
+ * The state in parsed saved data, or null when it is damaged. A malformed
+ * booking is dropped on its own; a malformed user, category or item, or no
+ * users at all, means the whole save is unusable.
+ */
+function toState(parsed: unknown): AppState | null {
+  if (!isRow(parsed)) return null;
+  const { users, categories, items, bookings } = parsed;
+  if (
+    !Array.isArray(users) ||
+    !Array.isArray(categories) ||
+    !Array.isArray(items) ||
+    !Array.isArray(bookings)
+  ) {
+    return null;
+  }
+  if (
+    users.length === 0 ||
+    !users.every(isUser) ||
+    !categories.every(isCategory) ||
+    !items.every(isItem)
+  ) {
+    return null;
+  }
+  return { users, categories, items, bookings: bookings.filter(isBooking) };
+}
 
 function read(): AppState | null {
+  if (saveFailed) return memoryFallback;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return memoryFallback;
-    const parsed = JSON.parse(raw);
-    if (
-      Array.isArray(parsed?.users) &&
-      Array.isArray(parsed?.categories) &&
-      Array.isArray(parsed?.items) &&
-      Array.isArray(parsed?.bookings)
-    ) {
-      return parsed as AppState;
-    }
-    return null; // Saved data is damaged: fall back to the seed.
+    return toState(JSON.parse(raw)); // Null when damaged: fall back to the seed.
   } catch {
     return memoryFallback;
   }
@@ -62,6 +152,7 @@ function write(state: AppState): void {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
     // Storage is blocked or full. The app keeps working from memoryFallback.
+    saveFailed = true;
   }
 }
 
@@ -159,6 +250,9 @@ const NOT_ADMIN = "Only an admin can manage items.";
 export function addBooking(request: BookingRequest): StoreResult<Booking> {
   const state = loadState();
 
+  if (!state.users.some((u) => u.id === request.userId)) {
+    return fail(state, "That person no longer exists.");
+  }
   const check = validateBooking(request, state.bookings, state.items, new Date());
   if (!check.ok) return fail(state, check.reason);
 
@@ -201,7 +295,7 @@ export function updateBooking(
   return succeed<Booking>(next, updated);
 }
 
-/** Removes a booking. Its owner or any admin can cancel it. */
+/** Removes a booking that has not ended. Its owner or any admin can cancel it. */
 export function cancelBooking(bookingId: string, actorId: string): StoreResult {
   const state = loadState();
 
@@ -209,6 +303,9 @@ export function cancelBooking(bookingId: string, actorId: string): StoreResult {
   if (!booking) return fail(state, "That booking no longer exists.");
   if (booking.userId !== actorId && !isAdmin(state, actorId)) {
     return fail(state, "You can only change your own bookings.");
+  }
+  if (bookingPhase(booking, new Date()) === "past") {
+    return fail(state, "A booking that has ended can't be cancelled.");
   }
 
   const next = {

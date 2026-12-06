@@ -38,7 +38,7 @@ To go back to the example data, open the user menu (bottom of the sidebar, or yo
 - **Dashboard:** What you have out and when it is due back, your next bookings, and how many of each category are free right now. The admin also sees everything that is out across the company, what is due back or starting today, and how many items are out of service.
 - **Browse:** Search and category filters over a seven-day timeline, one row per item. Click a free day or drag across days to book, or press **Book** on a row. Hover a bar to see who has it; double-click your own to change it. A short tip explains this until you dismiss it or make your first booking. On a phone the timeline becomes item cards showing "Free now" or when the item is back.
 - **Booking form:** One dialog for booking and editing. It says as you type whether the item is free ("Available · 2 nights") or who has it, and on a clash offers free items in the same category.
-- **My bookings:** Active, Upcoming and Past tabs, with Edit and Cancel. The admin can switch to Everyone and cancel any booking that has not ended.
+- **My bookings:** Active, Upcoming and Past tabs, with Edit and Cancel. You can cancel your own bookings until they end; the admin can switch to Everyone and cancel anyone's booking that has not ended. A booking that has ended can't be cancelled.
 - **Manage items (admin):** Items by category with code, location, status and how many bookings are out now or coming up.
 
 ### How double bookings are prevented
@@ -47,7 +47,7 @@ To go back to the example data, open the user menu (bottom of the sidebar, or yo
 - The end is exclusive, so back-to-back loans work: one returned at 10:00 and the next picked up at 10:00.
 - The timeline and form warn about clashes as you go, but that is only a convenience. The real check runs in `src/lib/store.ts`, which re-reads `localStorage` and re-runs `validateBooking` before every write, so a second open tab with stale data cannot double-book.
 - When you edit a booking, the check ignores the booking being edited, so keeping the same times does not clash with itself.
-- There are 124 tests in `src/lib/` covering the overlap cases, validation, timeline maths, the store, and a check that the seed data has no conflicts.
+- There are 130 tests in `src/lib/` covering the overlap cases, validation, timeline maths, the store, and a check that the seed data has no conflicts.
 
 ## Assumptions
 

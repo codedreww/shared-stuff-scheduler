@@ -62,6 +62,13 @@ describe("addBooking", () => {
     const second = addBooking(farRequest());
     expect(second.ok).toBe(false);
   });
+
+  it("refuses someone who no longer exists", () => {
+    expect(addBooking(farRequest("gone"))).toMatchObject({
+      ok: false,
+      reason: "That person no longer exists.",
+    });
+  });
 });
 
 describe("updateBooking", () => {
@@ -119,6 +126,23 @@ describe("cancelBooking", () => {
     const added = addBooking(farRequest());
     if (!added.ok) throw new Error("setup failed");
     expect(cancelBooking(added.value.id, STEVEN).ok).toBe(false);
+  });
+
+  it("refuses a booking that has ended, even for an admin", () => {
+    const added = addBooking(farRequest());
+    if (!added.ok) throw new Error("setup failed");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(addDays(new Date(), 20));
+      for (const actor of [MARY, ADMIN]) {
+        expect(cancelBooking(added.value.id, actor)).toMatchObject({
+          ok: false,
+          reason: "A booking that has ended can't be cancelled.",
+        });
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -216,6 +240,69 @@ describe("browse hint", () => {
     expect(isBrowseHintDismissed(STEVEN)).toBe(false);
     resetState();
     expect(isBrowseHintDismissed(MARY)).toBe(false);
+  });
+});
+
+/** Replaces localStorage with a Map holding `saved` under the :v2 key. */
+function stubStorage(saved: string | null, setItem?: () => void) {
+  const data = new Map<string, string>();
+  if (saved !== null) data.set("shared-stuff-scheduler:v2", saved);
+  vi.stubGlobal("localStorage", {
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: setItem ?? ((k: string, v: string) => void data.set(k, v)),
+    removeItem: (k: string) => void data.delete(k),
+  });
+  return data;
+}
+
+/** A fresh copy of the store, so no memory copy is left from other tests. */
+async function freshStore() {
+  vi.resetModules();
+  return import("@/lib/store");
+}
+
+describe("storage full", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("keeps working from memory when saving fails", async () => {
+    stubStorage(JSON.stringify(createSeedState(new Date())), () => {
+      throw new Error("QuotaExceededError");
+    });
+    const fresh = await freshStore();
+
+    const first = fresh.addBooking(farRequest());
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(fresh.addBooking(farRequest()).ok).toBe(false);
+    expect(fresh.loadState().bookings.some((b) => b.id === first.value.id)).toBe(true);
+  });
+});
+
+describe("damaged data", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("re-seeds when there are no users", async () => {
+    stubStorage('{"users":[],"categories":[],"items":[],"bookings":[null]}');
+    const fresh = await freshStore();
+    const state = fresh.loadState();
+    expect(state.users.length).toBeGreaterThan(0);
+    expect(state.items.length).toBeGreaterThan(0);
+    expect(state.bookings.every((b) => b !== null)).toBe(true);
+  });
+
+  it("re-seeds when an item is malformed", async () => {
+    const saved = createSeedState(new Date());
+    const items = [...saved.items, { id: "x", status: "broken" }];
+    stubStorage(JSON.stringify({ ...saved, items }));
+    const fresh = await freshStore();
+    expect(fresh.loadState().items.some((i) => i.id === "x")).toBe(false);
+  });
+
+  it("drops a malformed booking and keeps the rest", async () => {
+    const saved = createSeedState(new Date());
+    stubStorage(JSON.stringify({ ...saved, bookings: [...saved.bookings, null] }));
+    const fresh = await freshStore();
+    expect(fresh.loadState().bookings).toEqual(saved.bookings);
   });
 });
 
