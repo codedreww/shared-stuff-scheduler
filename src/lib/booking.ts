@@ -3,8 +3,8 @@ export type User = { id: string; name: string };
 export type Booking = {
   id: string;
   resourceId: string;
-  userId: string; /* YYYY-MM-DD */
-  date: string;
+  userId: string;
+  date: string; /* YYYY-MM-DD */
   startHour: number; /* First booked hour, 24h clock. */
   endHour: number; /* if end hour at 14, block hour 12 and 13 is booked */
 };

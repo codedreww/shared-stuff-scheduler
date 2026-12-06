@@ -73,7 +73,10 @@ export function DayGrid({
     const oneHourSelected =
       selection !== null && selection.anchor === selection.end;
     if (oneHourSelected && hour !== selection.anchor) {
-      setSelection({ anchor: selection.anchor, end: reach(selection.anchor, hour) });
+      setSelection({
+        anchor: selection.anchor,
+        end: reach(selection.anchor, hour),
+      });
     } else {
       setSelection({ anchor: hour, end: hour });
     }
@@ -81,14 +84,20 @@ export function DayGrid({
 
   function dragOver(hour: number) {
     if (!dragging || !selection) return;
-    setSelection({ anchor: selection.anchor, end: reach(selection.anchor, hour) });
+    setSelection({
+      anchor: selection.anchor,
+      end: reach(selection.anchor, hour),
+    });
   }
 
   // The stored end hour is exclusive, so it is the last selected row plus one.
   const startHour = selection && Math.min(selection.anchor, selection.end);
   const endHour = selection && Math.max(selection.anchor, selection.end) + 1;
   const isSelected = (hour: number) =>
-    startHour !== null && endHour !== null && startHour <= hour && hour < endHour;
+    startHour !== null &&
+    endHour !== null &&
+    startHour <= hour &&
+    hour < endHour;
 
   function book() {
     if (startHour === null || endHour === null) return;
@@ -131,7 +140,8 @@ export function DayGrid({
                     <>
                       <span>{nameOf(booking)}</span>
                       <span className="text-xs tabular-nums opacity-70">
-                        {formatHour(booking.startHour)} to {formatHour(booking.endHour)}
+                        {formatHour(booking.startHour)} to{" "}
+                        {formatHour(booking.endHour)}
                       </span>
                     </>
                   )}
@@ -178,7 +188,8 @@ export function DayGrid({
               {formatHour(startHour)} to {formatHour(endHour)}
               <span className="text-muted-foreground">
                 {" "}
-                · {endHour - startHour} {endHour - startHour === 1 ? "hour" : "hours"}
+                · {endHour - startHour}{" "}
+                {endHour - startHour === 1 ? "hour" : "hours"}
               </span>
             </p>
             <div className="flex gap-2">
