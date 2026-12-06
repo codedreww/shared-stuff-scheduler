@@ -1,12 +1,41 @@
-export type Resource = { id: string; name: string; description: string };
-export type User = { id: string; name: string };
+import { format } from "date-fns";
+
+export type Role = "employee" | "admin";
+export type User = { id: string; name: string; role: Role };
+
+export type CategoryIcon =
+  | "car"
+  | "projector"
+  | "satellite"
+  | "box"
+  | "laptop"
+  | "camera"
+  | "wrench";
+export type CategoryColor = "blue" | "violet" | "orange" | "pink" | "green";
+export type Category = {
+  id: string;
+  name: string;
+  icon: CategoryIcon;
+  color: CategoryColor;
+};
+
+export type ItemStatus = "active" | "out_of_service";
+export type Item = {
+  id: string;
+  code: string; // short human ID, unique, e.g. "V-01"
+  name: string; // e.g. "Ford F-150"
+  categoryId: string;
+  description: string;
+  location: string; // e.g. "Bay 3"
+  status: ItemStatus;
+};
+
 export type Booking = {
   id: string;
-  resourceId: string;
+  itemId: string;
   userId: string;
-  date: string; /* YYYY-MM-DD */
-  startHour: number; /* First booked hour, 24h clock. */
-  endHour: number; /* if end hour at 14, block hour 12 and 13 is booked */
+  start: string; // slot key "YYYY-MM-DDTHH:00", local time, inclusive
+  end: string; // slot key, exclusive
 };
 
 /** A booking that has not been saved yet. */
@@ -16,52 +45,97 @@ export type ValidationResult =
   | { ok: true }
   | { ok: false; reason: string; conflict?: Booking };
 
-/** Bookable day runs from 7:00 to 19:00. */
+/** Pick-up and return both happen on the hour, from 7:00 to 19:00. */
 export const OPEN_HOUR = 7;
 export const CLOSE_HOUR = 19;
 
-/** Every hour that can start a slot: 7, 8, ... 18. */
-export const HOURS: number[] = [];
-for (let hour = OPEN_HOUR; hour < CLOSE_HOUR; hour++) {
-  HOURS.push(hour);
-}
+/** The longest loan, in days. */
+export const MAX_DAYS = 14;
 
-type Slot = Pick<Booking, "resourceId" | "date" | "startHour" | "endHour">;
+type Span = Pick<Booking, "itemId" | "start" | "end">;
 
-/**Function to create date*/
+const SLOT_KEY = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):00$/;
+
+/** "2026-12-08" for a Date, in local time. */
 export function toDateKey(d: Date): string {
-  const month = String(d.getMonth() + 1).padStart(
-    2,
-    "0",
-  ); /*Javascript starts month from 0*/
+  const month = String(d.getMonth() + 1).padStart(2, "0"); // months start at 0
   const day = String(d.getDate()).padStart(2, "0");
   return `${d.getFullYear()}-${month}-${day}`;
 }
 
-/**
- * True when two slots collide: same resource, same day, and their hours intersect.
- * Because endHour is exclusive, back-to-back bookings (12-14 then 14-15) do not overlap.
- */
-export function overlaps(a: Slot, b: Slot): boolean {
-  return (
-    a.resourceId === b.resourceId &&
-    a.date === b.date &&
-    a.startHour < b.endHour &&
-    b.startHour < a.endHour
-  );
+/** "2026-12-08T14:00" from a date key and an hour. */
+export function toSlotKey(date: string, hour: number): string {
+  return `${date}T${String(hour).padStart(2, "0")}:00`;
 }
 
-/** The first existing booking that collides with the request, if any. */
+/** Splits "2026-12-08T14:00" into { date: "2026-12-08", hour: 14 }. */
+export function parseSlotKey(key: string): { date: string; hour: number } {
+  return { date: key.slice(0, 10), hour: Number(key.slice(11, 13)) };
+}
+
+/** The slot key of the hour that `now` falls in. */
+export function nowSlotKey(now: Date): string {
+  return toSlotKey(toDateKey(now), now.getHours());
+}
+
+/** True for a well-formed slot key such as "2026-12-08T14:00". */
+function isSlotKey(key: string): boolean {
+  return SLOT_KEY.test(key);
+}
+
+/**
+ * Hours since an arbitrary fixed point, using the key's own date and hour.
+ * Built with Date.UTC so daylight saving never adds or removes an hour.
+ */
+function hoursOf(key: string): number {
+  const match = SLOT_KEY.exec(key);
+  if (!match) return NaN;
+  const [, year, month, day, hour] = match.map(Number);
+  return Date.UTC(year, month - 1, day, hour) / 3_600_000;
+}
+
+/** Nicer text for a slot key, like "Tue 8 Dec 14:00". */
+function describeSlot(key: string): string {
+  const { date, hour } = parseSlotKey(key);
+  const [year, month, day] = date.split("-").map(Number);
+  return format(new Date(year, month - 1, day, hour), "EEE d MMM HH:mm");
+}
+
+/**
+ * True when two spans collide: same item, and their times intersect.
+ * End is exclusive, so back-to-back bookings do not overlap.
+ */
+export function overlaps(a: Span, b: Span): boolean {
+  return a.itemId === b.itemId && a.start < b.end && b.start < a.end;
+}
+
+/**
+ * The first existing booking that collides with the request, if any.
+ * Pass `ignoreId` when editing, so a booking never clashes with itself.
+ */
 export function findConflict(
-  request: Slot,
+  request: Span,
   bookings: Booking[],
+  ignoreId?: string,
 ): Booking | undefined {
   for (const existing of bookings) {
+    if (existing.id === ignoreId) continue;
     if (overlaps(request, existing)) {
       return existing;
     }
   }
   return undefined;
+}
+
+/** True when nothing else is booked on this item between start and end. */
+export function isItemFree(
+  itemId: string,
+  start: string,
+  end: string,
+  bookings: Booking[],
+  ignoreId?: string,
+): boolean {
+  return findConflict({ itemId, start, end }, bookings, ignoreId) === undefined;
 }
 
 /**
@@ -71,34 +145,50 @@ export function findConflict(
 export function validateBooking(
   request: BookingRequest,
   bookings: Booking[],
+  items: Item[],
   now: Date,
+  ignoreId?: string,
 ): ValidationResult {
-  const { startHour, endHour, date } = request;
+  const { start, end } = request;
 
-  if (!Number.isInteger(startHour) || !Number.isInteger(endHour)) {
-    return { ok: false, reason: "Bookings must start and end on the hour." };
+  if (!isSlotKey(start) || !isSlotKey(end)) {
+    return { ok: false, reason: "Pick-up and return must be on the hour." };
   }
-  if (endHour <= startHour) {
-    return { ok: false, reason: "The end time must be after the start time." };
+  if (end <= start) {
+    return { ok: false, reason: "The return must be after the pick-up." };
   }
-  if (startHour < OPEN_HOUR || endHour > CLOSE_HOUR) {
+
+  const startHour = parseSlotKey(start).hour;
+  const endHour = parseSlotKey(end).hour;
+  const outsideHours = (hour: number) => hour < OPEN_HOUR || hour > CLOSE_HOUR;
+  if (outsideHours(startHour) || outsideHours(endHour)) {
     return {
       ok: false,
-      reason: `Bookings must be between ${OPEN_HOUR}:00 and ${CLOSE_HOUR}:00.`,
+      reason: `Pick-up and return must be between ${OPEN_HOUR}:00 and ${CLOSE_HOUR}:00.`,
     };
   }
 
-  const today = toDateKey(now);
-  const alreadyStarted = date === today && startHour <= now.getHours();
-  if (date < today || alreadyStarted) {
+  if (hoursOf(end) - hoursOf(start) > MAX_DAYS * 24) {
+    return { ok: false, reason: `A booking can be ${MAX_DAYS} days at most.` };
+  }
+
+  if (start <= nowSlotKey(now)) {
     return { ok: false, reason: "That time has already passed." };
   }
 
-  const conflict = findConflict(request, bookings);
+  const item = items.find((i) => i.id === request.itemId);
+  if (!item) {
+    return { ok: false, reason: "That item no longer exists." };
+  }
+  if (item.status !== "active") {
+    return { ok: false, reason: "That item is out of service." };
+  }
+
+  const conflict = findConflict(request, bookings, ignoreId);
   if (conflict) {
     return {
       ok: false,
-      reason: `Already booked from ${conflict.startHour}:00 to ${conflict.endHour}:00.`,
+      reason: `Already booked from ${describeSlot(conflict.start)} to ${describeSlot(conflict.end)}.`,
       conflict,
     };
   }
@@ -106,18 +196,21 @@ export function validateBooking(
   return { ok: true };
 }
 
-/** The booking covering one hour of one resource on one day. Used to draw the grid. */
-export function bookingAtHour(
-  bookings: Booking[],
-  resourceId: string,
-  date: string,
-  hour: number,
-): Booking | undefined {
-  return bookings.find(
-    (b) =>
-      b.resourceId === resourceId &&
-      b.date === date &&
-      b.startHour <= hour &&
-      hour < b.endHour,
-  );
+export type BookingPhase = "upcoming" | "active" | "past";
+
+/** Whether a booking is yet to start, under way, or finished. */
+export function bookingPhase(
+  booking: Pick<Booking, "start" | "end">,
+  now: Date,
+): BookingPhase {
+  const current = nowSlotKey(now);
+  if (current < booking.start) return "upcoming";
+  if (current < booking.end) return "active";
+  return "past";
+}
+
+/** Calendar days between the pick-up date and the return date. */
+export function nights(start: string, end: string): number {
+  const days = (key: string) => hoursOf(toSlotKey(parseSlotKey(key).date, 0)) / 24;
+  return days(end) - days(start);
 }
