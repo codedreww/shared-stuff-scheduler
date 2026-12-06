@@ -14,6 +14,8 @@ The first version booked three fixed resources by the hour on a single day. This
 - **"No multi-day booking was a major loss."** A booking now runs from a pick-up time on one day to a return time on another, up to 14 days. Browse shows a seven-day timeline where you click a free day, or drag across several, to book.
 - **"The frontend was bland."** It is now a sidebar app with a dashboard, colour-coded categories, a timeline with a "now" line, dark mode, and a phone layout with item cards and a bottom tab bar.
 
+A second round, after trying it hands-on, added item details with photos, a way to see an item's next few days on a phone before booking it, and the rule that you extend your own booking rather than book the same item again straight after it. Buttons are now neutral, with one blue accent and a colour per status.
+
 ## How to run it
 
 Requires Node.js 20.19+ or 22.12+ (what Vite 8 needs) and npm.
@@ -36,18 +38,19 @@ To go back to the example data, open the user menu (bottom of the sidebar, or yo
 
 - **Sign-in picker:** Choose one of five people. John Doe is the admin; the others are employees.
 - **Dashboard:** What you have out and when it is due back, your next bookings, and how many of each category are free right now. The admin also sees everything that is out across the company, what is due back or starting today, and how many items are out of service.
-- **Browse:** Search and category filters over a seven-day timeline, one row per item. Click a free day or drag across days to book, or press **Book** on a row. Hover a bar to see who has it; double-click your own to change it. A short tip explains this until you dismiss it or make your first booking. On a phone the timeline becomes item cards showing "Free now" or when the item is back.
-- **Booking form:** One dialog for booking and editing. It says as you type whether the item is free ("Available · 2 nights") or who has it, and on a clash offers free items in the same category.
-- **My bookings:** Active, Upcoming and Past tabs, with Edit and Cancel. You can cancel your own bookings until they end; the admin can switch to Everyone and cancel anyone's booking that has not ended. A booking that has ended can't be cancelled.
-- **Manage items (admin):** Items by category with code, location, status and how many bookings are out now or coming up.
+- **Browse:** Search and category filters over a seven-day timeline, one row per item. Click a free day or drag across days to book, or press **Book** on a row. Hover a bar to see who has it; double-click your own to change it. A short tip explains this until you dismiss it or make your first booking. On a phone the timeline becomes item cards showing "Free now" or when the item is back, with **See bookings** and **Book**.
+- **Item details:** Click an item's name or picture anywhere to see its photo, description, location, whether it is free now, its next seven days as a strip, and who has it booked over the next two weeks. **Book this item** starts a booking from there.
+- **Booking form:** One dialog for booking and editing. It says as you type whether the item is free ("Available · 2 nights") or who has it, and on a clash offers free items in the same category. If the times run straight on from your own booking of the same item, it offers to extend that booking instead.
+- **My bookings:** Active, Upcoming and Past tabs, with Edit and Cancel. Once an item is out with you, **Change return** lets you move only the return. You can cancel your own bookings until they end; the admin can switch to Everyone and cancel anyone's booking that has not ended. A booking that has ended can't be cancelled.
+- **Manage items (admin):** Items by category with a thumbnail, code, location, status and how many bookings are out now or coming up. Each item can have a photo, which is resized in the browser before it is saved.
 
 ### How double bookings are prevented
 
 - All booking rules live in `src/lib/booking.ts` as pure functions with no React, storage, or clock. Two bookings conflict when they are for the same item and `a.start < b.end && b.start < a.end`, where start and end are slot keys like `2026-12-08T09:00`. Because they are fixed-width local times, comparing the strings compares the times.
-- The end is exclusive, so back-to-back loans work: one returned at 10:00 and the next picked up at 10:00.
+- The end is exclusive, so back-to-back loans work: one returned at 10:00 and the next picked up at 10:00. That holds between different people; your own back-to-back bookings of the same item are refused in favour of extending the first.
 - The timeline and form warn about clashes as you go, but that is only a convenience. The real check runs in `src/lib/store.ts`, which re-reads `localStorage` and re-runs `validateBooking` before every write, so a second open tab with stale data cannot double-book.
 - When you edit a booking, the check ignores the booking being edited, so keeping the same times does not clash with itself.
-- There are 130 tests in `src/lib/` covering the overlap cases, validation, timeline maths, the store, and a check that the seed data has no conflicts.
+- There are 171 tests in `src/lib/` covering the overlap cases, validation, timeline maths, the store, and a check that the seed data has no conflicts.
 
 ## Assumptions
 
@@ -57,8 +60,9 @@ To go back to the example data, open the user menu (bottom of the sidebar, or yo
 - **Desk hours:** Pick-up and return are on the hour between 7:00 and 19:00. You cannot book a time that has already started.
 - **14-day limit:** The longest loan is 14 days.
 - **Individual items:** You book a specific unit by its code, not "any projector".
+- **Extend, don't duplicate:** If you have an item 15:00 to 17:00 and ask for it 17:00 to 19:00, the app offers to extend your booking to 19:00 rather than make a second one. Once an item is out, only its return can change.
 - **Out of service:** Blocks new bookings. Existing bookings stay and are flagged so people check with the desk; an item can only be deleted once none are left.
-- **Per-browser data:** Everything lives in this browser's `localStorage`. Bookings are not shared between devices.
+- **Per-browser data:** Everything lives in this browser's `localStorage`, photos included. Bookings are not shared between devices. Photos are shrunk to 960px and saved as JPEGs to fit; if the browser still runs out of room, the app says so and does not keep the photo.
 
 ## One decision I like
 
