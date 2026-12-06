@@ -1,69 +1,64 @@
-import { useState } from "react";
-import { toast } from "sonner";
+import { useCallback, useEffect, useState } from "react";
 
-import { DateControls } from "@/components/DateControls";
-import { DayGrid } from "@/components/DayGrid";
-import { MyBookings } from "@/components/MyBookings";
-import { ResourceTabs } from "@/components/ResourceTabs";
-import { UserPicker } from "@/components/UserPicker";
-import { seedResources } from "@/data/seed";
-import { toDateKey } from "@/lib/booking";
-import type { BookingRequest } from "@/lib/booking";
-import { addBooking, cancelBooking, loadState } from "@/lib/store";
+import { AppShell } from "@/components/AppShell";
+import { SignIn } from "@/components/SignIn";
+import type { User } from "@/lib/booking";
+import { AppContext, useAppValue } from "@/lib/app-context";
+import type { AppState } from "@/lib/store";
+import { STORAGE_KEY, getSessionUserId, loadState, setSessionUserId } from "@/lib/store";
 
 function App() {
-  const [state, setState] = useState(loadState); // users + bookings
-  const [userId, setUserId] = useState(state.users[0].id); // "Booking as"
-  const [resourceId, setResourceId] = useState(seedResources[0].id);
-  const [date, setDate] = useState(() => toDateKey(new Date()));
+  const [state, setState] = useState(loadState);
+  const [userId, setUserId] = useState(getSessionUserId);
 
-  function handleBook(request: BookingRequest) {
-    const result = addBooking(request);
-    setState(result.state);
-    if (result.ok) toast.success("Booked");
-    else toast.error(result.reason);
-  }
+  // Another tab saved changes: show them here too. A null key means the
+  // other tab cleared localStorage entirely.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === STORAGE_KEY || event.key === null) setState(loadState());
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
 
-  function handleCancel(bookingId: string) {
-    const result = cancelBooking(bookingId, userId);
-    setState(result.state);
-    if (result.ok) toast.success("Booking cancelled");
-    else toast.error(result.reason);
-  }
+  const signIn = useCallback((id: string) => {
+    setSessionUserId(id);
+    setUserId(id);
+  }, []);
+
+  const signOut = useCallback(() => {
+    setSessionUserId(null);
+    setUserId(null);
+  }, []);
+
+  // A stored id for someone who no longer exists counts as signed out.
+  const currentUser = state.users.find((u) => u.id === userId);
+  if (!currentUser) return <SignIn users={state.users} onSignIn={signIn} />;
 
   return (
-    <main className="mx-auto max-w-3xl space-y-6 p-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">Shared Stuff Scheduler</h1>
-        <UserPicker users={state.users} userId={userId} onChange={setUserId} />
-      </header>
+    <SignedIn
+      // A fresh provider per person, so the page they land on is checked
+      // against their own role.
+      key={currentUser.id}
+      state={state}
+      setState={setState}
+      currentUser={currentUser}
+      signOut={signOut}
+    />
+  );
+}
 
-      <ResourceTabs
-        resources={seedResources}
-        resourceId={resourceId}
-        onChange={setResourceId}
-      />
-
-      <DateControls date={date} onChange={setDate} />
-
-      {/* The key resets the selection whenever the resource or date changes. */}
-      <DayGrid
-        key={`${resourceId}-${date}`}
-        bookings={state.bookings}
-        users={state.users}
-        resourceId={resourceId}
-        date={date}
-        userId={userId}
-        onBook={handleBook}
-      />
-
-      <MyBookings
-        bookings={state.bookings}
-        resources={seedResources}
-        userId={userId}
-        onCancel={handleCancel}
-      />
-    </main>
+function SignedIn(props: {
+  state: AppState;
+  setState(state: AppState): void;
+  currentUser: User;
+  signOut(): void;
+}) {
+  const value = useAppValue(props);
+  return (
+    <AppContext.Provider value={value}>
+      <AppShell />
+    </AppContext.Provider>
   );
 }
 
