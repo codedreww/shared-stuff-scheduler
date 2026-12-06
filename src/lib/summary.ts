@@ -105,11 +105,16 @@ export function dueBackToday(bookings: Booking[], now: Date): Booking[] {
     .sort((a, b) => a.end.localeCompare(b.end));
 }
 
-type CategoryAvailability = { category: Category; free: number; total: number };
+type CategoryAvailability = {
+  category: Category;
+  free: number;
+  total: number;
+  outOfService: number;
+};
 
 /**
- * For each category, how many in-service items it has and how many of those
- * nobody has out right now.
+ * For each category, how many in-service items it has, how many of those
+ * nobody has out right now, and how many are out of service.
  */
 export function availabilityByCategory(
   categories: Category[],
@@ -121,11 +126,13 @@ export function availabilityByCategory(
     bookings.filter((b) => bookingPhase(b, now) === "active").map((b) => b.itemId),
   );
   return categories.map((category) => {
-    const usable = items.filter((i) => i.categoryId === category.id && i.status === "active");
+    const inCategory = items.filter((i) => i.categoryId === category.id);
+    const usable = inCategory.filter((i) => i.status === "active");
     return {
       category,
       total: usable.length,
       free: usable.filter((i) => !out.has(i.id)).length,
+      outOfService: inCategory.length - usable.length,
     };
   });
 }

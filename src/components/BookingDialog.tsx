@@ -56,8 +56,13 @@ import { cn } from "@/lib/utils";
 export type BookingDraft = { bookingId?: string; itemId?: string; start?: string; end?: string };
 
 /** One dialog for making and changing bookings. Open while `draft` is not null. */
-export function BookingDialog(props: { draft: BookingDraft | null; onClose(): void }): JSX.Element {
-  const { draft, onClose } = props;
+export function BookingDialog(props: {
+  draft: BookingDraft | null;
+  onClose(): void;
+  /** Called after a new booking (not an edit) is saved. */
+  onBooked?(): void;
+}): JSX.Element {
+  const { draft, onClose, onBooked } = props;
 
   // Keep showing the last draft while the dialog animates closed, and give
   // the form a fresh key each time a new draft opens so its state resets.
@@ -88,7 +93,7 @@ export function BookingDialog(props: { draft: BookingDraft | null; onClose(): vo
             : true
         }
       >
-        {shown && <BookingForm key={shown.key} draft={shown.draft} onDone={onClose} />}
+        {shown && <BookingForm key={shown.key} draft={shown.draft} onDone={onClose} onBooked={onBooked} />}
       </DialogContent>
     </Dialog>
   );
@@ -99,8 +104,8 @@ type Status =
   | { kind: "info"; text: string }
   | { kind: "problem"; text: string; alternatives: Item[] };
 
-function BookingForm(props: { draft: BookingDraft; onDone(): void }) {
-  const { draft, onDone } = props;
+function BookingForm(props: { draft: BookingDraft; onDone(): void; onBooked?(): void }) {
+  const { draft, onDone, onBooked } = props;
   const { state, currentUser, apply } = useApp();
   const now = useNow();
   const itemLabelId = useId();
@@ -198,7 +203,10 @@ function BookingForm(props: { draft: BookingDraft; onDone(): void }) {
     const result = draft.bookingId
       ? updateBooking(draft.bookingId, currentUser.id, changes)
       : addBooking({ ...changes, userId: currentUser.id });
-    if (apply(result, draft.bookingId ? "Booking updated" : "Booking confirmed")) {
+    const itemName = state.items.find((i) => i.id === itemId)?.name ?? "Item";
+    const message = `${itemName} ${draft.bookingId ? "booking updated" : "booked"}: ${formatRange(start, end)}`;
+    if (apply(result, message)) {
+      if (!draft.bookingId) onBooked?.();
       setFrozen(status);
       onDone();
     } else if (!result.ok) {

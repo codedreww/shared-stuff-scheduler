@@ -29,10 +29,13 @@ export type ItemInput = Omit<Item, "id">;
 /** Exported so the UI can listen for changes made in another tab. */
 export const STORAGE_KEY = "shared-stuff-scheduler:v2";
 export const SESSION_KEY = "shared-stuff-scheduler:session";
+/** Ids of the people who have dismissed the "how to book" hint on Browse. */
+export const HINT_KEY = "shared-stuff-scheduler:browse-hint-dismissed";
 
 /** Used only when localStorage is unavailable (e.g. some private windows). */
 let memoryFallback: AppState | null = null;
 let memorySession: string | null = null;
+let memoryHintDismissed: string[] = [];
 
 function read(): AppState | null {
   try {
@@ -76,6 +79,13 @@ export function loadState(): AppState {
 export function resetState(): AppState {
   const seeded = createSeedState(new Date());
   write(seeded);
+  // A fresh demo shows the first-run hint again.
+  memoryHintDismissed = [];
+  try {
+    localStorage.removeItem(HINT_KEY);
+  } catch {
+    // Storage is blocked; the in-memory list was cleared above.
+  }
   return seeded;
 }
 
@@ -96,6 +106,34 @@ export function setSessionUserId(userId: string | null): void {
     else localStorage.setItem(SESSION_KEY, userId);
   } catch {
     // Storage is blocked. The session lasts until the page is closed.
+  }
+}
+
+function readHintDismissed(): string[] {
+  try {
+    const raw = localStorage.getItem(HINT_KEY);
+    if (!raw) return memoryHintDismissed;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : [];
+  } catch {
+    return memoryHintDismissed;
+  }
+}
+
+/** True once this person has closed the Browse hint or made a booking. */
+export function isBrowseHintDismissed(userId: string): boolean {
+  return readHintDismissed().includes(userId);
+}
+
+/** Stops showing the Browse hint to this person. */
+export function dismissBrowseHint(userId: string): void {
+  const ids = readHintDismissed();
+  if (ids.includes(userId)) return;
+  memoryHintDismissed = [...ids, userId];
+  try {
+    localStorage.setItem(HINT_KEY, JSON.stringify(memoryHintDismissed));
+  } catch {
+    // Storage is blocked. The hint stays hidden until the page is closed.
   }
 }
 
@@ -241,7 +279,8 @@ export function updateItem(
 
 /**
  * Deletes an item and its past bookings. Refused while any booking is
- * upcoming or active; the admin marks the item out of service instead.
+ * upcoming or active; the admin cancels them first, or keeps the item out
+ * of service.
  */
 export function deleteItem(itemId: string, actorId: string): StoreResult {
   const state = loadState();
@@ -257,7 +296,7 @@ export function deleteItem(itemId: string, actorId: string): StoreResult {
   if (live) {
     return fail(
       state,
-      "This item still has bookings. Mark it out of service instead.",
+      "This item still has bookings. Cancel them first, or keep it out of service.",
     );
   }
 

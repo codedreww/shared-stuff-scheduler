@@ -9,11 +9,14 @@ import {
   addItem,
   cancelBooking,
   deleteItem,
+  dismissBrowseHint,
   getSessionUserId,
+  isBrowseHintDismissed,
   loadState,
   resetState,
   setSessionUserId,
   updateBooking,
+  updateItem,
 } from "@/lib/store";
 
 const ADMIN = "u1";
@@ -166,7 +169,16 @@ describe("items", () => {
     expect(added.ok).toBe(true);
     expect(deleteItem("s-04", ADMIN)).toMatchObject({
       ok: false,
-      reason: "This item still has bookings. Mark it out of service instead.",
+      reason: "This item still has bookings. Cancel them first, or keep it out of service.",
+    });
+  });
+
+  it("refuses deleting an out-of-service item that still has a booking", () => {
+    expect(addBooking(farRequest()).ok).toBe(true);
+    expect(updateItem("s-04", { status: "out_of_service" }, ADMIN).ok).toBe(true);
+    expect(deleteItem("s-04", ADMIN)).toMatchObject({
+      ok: false,
+      reason: "This item still has bookings. Cancel them first, or keep it out of service.",
     });
   });
 
@@ -193,6 +205,17 @@ describe("session", () => {
     expect(getSessionUserId()).toBe(MARY);
     setSessionUserId(null);
     expect(getSessionUserId()).toBeNull();
+  });
+});
+
+describe("browse hint", () => {
+  it("is remembered per person and shown again after a reset", () => {
+    expect(isBrowseHintDismissed(MARY)).toBe(false);
+    dismissBrowseHint(MARY);
+    expect(isBrowseHintDismissed(MARY)).toBe(true);
+    expect(isBrowseHintDismissed(STEVEN)).toBe(false);
+    resetState();
+    expect(isBrowseHintDismissed(MARY)).toBe(false);
   });
 });
 

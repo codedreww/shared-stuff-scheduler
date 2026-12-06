@@ -154,6 +154,37 @@
     --cat-green-soft: oklch(0.3 0.06 155);
 }
 
+/*
+ * Below the md breakpoint (phones), every shadcn control is at least 40px
+ * tall so it is easy to tap. Wider screens keep the denser sizes.
+ */
+@media (max-width: 47.99rem) {
+  [data-slot="button"],
+  [data-slot="dropdown-menu-trigger"],
+  [data-slot="dropdown-menu-item"],
+  [data-slot="dropdown-menu-radio-item"],
+  [data-slot="select-item"],
+  [data-slot="popover-trigger"],
+  [data-slot="dialog-close"],
+  [data-slot="input"],
+  [data-slot="select-trigger"],
+  [data-slot="tabs-trigger"],
+  .rdp-button_previous,
+  .rdp-button_next {
+    min-height: 2.5rem;
+  }
+  [data-slot="button"],
+  [data-slot="dropdown-menu-trigger"],
+  [data-slot="dialog-close"],
+  .rdp-button_previous,
+  .rdp-button_next {
+    min-width: 2.5rem;
+  }
+  [data-slot="tabs-list"] {
+    height: auto;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

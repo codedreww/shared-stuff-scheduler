@@ -79,7 +79,7 @@ export function Timeline(props: {
       <div
         role="table"
         aria-label={`Bookings for ${formatWeekRange(weekStart)}`}
-        className="grid min-w-fit grid-cols-[16rem_minmax(38rem,1fr)]"
+        className="grid min-w-fit grid-cols-[18rem_minmax(38rem,1fr)]"
       >
         <div role="row" className="col-span-2 grid grid-cols-subgrid">
           <div

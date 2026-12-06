@@ -73,9 +73,22 @@ describe("groupItems", () => {
 
 describe("outOfServiceImpact", () => {
   it("says how many bookings are affected", () => {
-    expect(outOfServiceImpact(0)).toBe("Nobody has it booked.");
-    expect(outOfServiceImpact(1)).toBe("1 upcoming booking stays in place and will be flagged.");
-    expect(outOfServiceImpact(3)).toBe("3 upcoming bookings stay in place and will be flagged.");
+    expect(outOfServiceImpact({ active: 0, upcoming: 0 })).toBe("Nobody has it booked.");
+    expect(outOfServiceImpact({ active: 0, upcoming: 1 })).toBe(
+      "1 upcoming booking stays in place and will be flagged.",
+    );
+    expect(outOfServiceImpact({ active: 0, upcoming: 3 })).toBe(
+      "3 upcoming bookings stay in place and will be flagged.",
+    );
+  });
+
+  it("names a booking that is out now separately from upcoming ones", () => {
+    expect(outOfServiceImpact({ active: 1, upcoming: 0 })).toBe(
+      "The booking that's out now stays in place and will be flagged.",
+    );
+    expect(outOfServiceImpact({ active: 1, upcoming: 2 })).toBe(
+      "The booking that's out now and 2 upcoming bookings stay in place and will be flagged.",
+    );
   });
 });
 

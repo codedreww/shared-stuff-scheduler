@@ -68,9 +68,9 @@ function BookingRow(props: {
   let warning: string | null = null;
   if (!item) warning = "This item was removed.";
   else if (item.status === "out_of_service" && phase === "upcoming") {
-    warning = "This item is out of service. Check with the admin before pick-up.";
+    warning = "This item is out of service. Check with the desk before pick-up.";
   } else if (item.status === "out_of_service" && phase === "active") {
-    warning = "This item is out of service. Check with the admin.";
+    warning = "This item is out of service. Check with the desk.";
   }
 
   return (

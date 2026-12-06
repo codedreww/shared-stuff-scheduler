@@ -168,8 +168,8 @@ describe("availabilityByCategory", () => {
       b("later", "v2", "2026-12-09T09:00", "2026-12-10T17:00"),
     ];
     expect(availabilityByCategory(categories, items, bookings, NOW)).toEqual([
-      { category: categories[0], free: 1, total: 2 },
-      { category: categories[1], free: 0, total: 0 },
+      { category: categories[0], free: 1, total: 2, outOfService: 1 },
+      { category: categories[1], free: 0, total: 0, outOfService: 0 },
     ]);
   });
 });

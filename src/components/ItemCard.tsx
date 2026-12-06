@@ -44,7 +44,7 @@ export function ItemCard(props: {
           </div>
           <p className="mt-0.5 flex items-center gap-1 text-sm text-muted-foreground">
             <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
-            <span className="truncate">{item.location}</span>
+            <span>{item.location}</span>
           </p>
         </div>
       </div>

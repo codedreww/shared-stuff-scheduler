@@ -188,7 +188,7 @@ function ItemForm(props: { target: ItemDialogTarget; onDone(): void }) {
       : addItem({ ...input, status: "active" }, currentUser.id);
 
     if (result.ok) {
-      apply(result, existing ? "Item updated" : "Item added");
+      apply(result, existing ? `${result.value.name} updated` : `${result.value.name} added`);
       onDone();
       return;
     }

@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Plus, Search, SearchX, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, MousePointerClick, Plus, Search, SearchX, X } from "lucide-react";
 
 import { BookingDialog, type BookingDraft } from "@/components/BookingDialog";
 import { CategoryIcon } from "@/components/CategoryIcon";
@@ -21,7 +21,7 @@ import { Input } from "@/components/ui/input";
 import { useApp } from "@/lib/app-context";
 import { MAX_DAYS, isItemFree, toDateKey, toSlotKey } from "@/lib/booking";
 import type { Booking } from "@/lib/booking";
-import { cancelBooking } from "@/lib/store";
+import { cancelBooking, dismissBrowseHint, isBrowseHintDismissed } from "@/lib/store";
 import { formatRange, formatWeekRange } from "@/lib/format";
 import { draftRange, firstFreeDraft, shiftDate } from "@/lib/timeline";
 import { useNow } from "@/lib/use-now";
@@ -43,6 +43,16 @@ export function Browse() {
   const [draft, setDraft] = useState<BookingDraft | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Booking | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  // Set when a cancel is confirmed: the bar that opened it is gone, so focus
+  // goes to that item's Book button instead.
+  const cancelledItemId = useRef<string | null>(null);
+  // A first-run tip on how to book, until dismissed or the first booking.
+  const [showHint, setShowHint] = useState(() => !isBrowseHintDismissed(currentUser.id));
+
+  function hideHint() {
+    dismissBrowseHint(currentUser.id);
+    setShowHint(false);
+  }
 
   const weekEnd = shiftDate(weekStart, 7);
   const filtersActive = query.trim() !== "" || categoryId !== null || freeOnly;
@@ -86,6 +96,7 @@ export function Browse() {
 
   const onCancel = useCallback((booking: Booking, returnFocus: HTMLElement | null) => {
     returnFocus?.focus({ preventScroll: true });
+    cancelledItemId.current = null;
     setCancelTarget(booking);
   }, []);
 
@@ -165,6 +176,36 @@ export function Browse() {
           </Chip>
         </div>
       </div>
+
+      {showHint && (
+        <div
+          role="note"
+          className="mb-4 flex items-start gap-3 rounded-xl border border-primary/30 bg-primary/[0.06] py-2.5 pr-2.5 pl-4 text-sm sm:items-center"
+        >
+          <MousePointerClick aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary sm:mt-0" />
+          <p className="flex-1 text-pretty">
+            <span className="font-medium">How to book: </span>
+            <span className="hidden md:inline">
+              click a free day on an item's row, or drag across days for a longer loan. You can also
+              press Book next to the item.
+            </span>
+            <span className="md:hidden">
+              press Book on an item, then choose when you'll pick it up and bring it back.
+            </span>
+          </p>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              hideHint();
+              // The button goes away; carry on from the search box.
+              searchRef.current?.focus();
+            }}
+          >
+            Hide tip
+          </Button>
+        </div>
+      )}
 
       <div className="mb-3 hidden flex-wrap items-center justify-between gap-3 md:flex">
         <div className="flex items-center gap-2">
@@ -253,7 +294,7 @@ export function Browse() {
         </>
       )}
 
-      <BookingDialog draft={draft} onClose={() => setDraft(null)} />
+      <BookingDialog draft={draft} onClose={() => setDraft(null)} onBooked={() => showHint && hideHint()} />
 
       <AlertDialog
         open={cancelTarget !== null}
@@ -261,7 +302,13 @@ export function Browse() {
           if (!open) setCancelTarget(null);
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent
+          finalFocus={() => {
+            const id = cancelledItemId.current;
+            if (!id) return true;
+            return document.querySelector<HTMLElement>(`[data-book-item="${CSS.escape(id)}"]`) ?? true;
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>Cancel this booking?</AlertDialogTitle>
             <AlertDialogDescription>
@@ -280,6 +327,7 @@ export function Browse() {
               variant="destructive"
               onClick={() => {
                 if (cancelTarget) {
+                  cancelledItemId.current = cancelTarget.itemId;
                   apply(cancelBooking(cancelTarget.id, currentUser.id), "Booking cancelled");
                 }
                 setCancelTarget(null);
@@ -302,7 +350,7 @@ function Chip(props: { pressed: boolean; onClick(): void; children: React.ReactN
       aria-pressed={props.pressed}
       onClick={props.onClick}
       className={cn(
-        "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+        "inline-flex h-10 items-center gap-1.5 rounded-full md:h-8 border px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
         props.pressed
           ? "border-primary bg-primary text-primary-foreground"
           : "bg-card text-muted-foreground hover:bg-muted hover:text-foreground",

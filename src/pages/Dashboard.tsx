@@ -118,7 +118,7 @@ export function Dashboard() {
 
       <Section title="Availability right now" className="mt-10">
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {availability.map(({ category, free, total }) => (
+          {availability.map(({ category, free, total, outOfService }) => (
             <li key={category.id}>
               <button
                 type="button"
@@ -130,6 +130,7 @@ export function Dashboard() {
                   <span className="block truncate font-medium">{category.name}</span>
                   <span className="block text-sm text-muted-foreground">
                     {total === 0 ? "None in service" : `${free} of ${total} free`}
+                    {outOfService > 0 && total > 0 && ` · ${outOfService} out of service`}
                   </span>
                   {total > 0 && <Meter free={free} total={total} />}
                 </span>

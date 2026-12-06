@@ -68,11 +68,21 @@ export function groupItems(categories: Category[], items: Item[], query: string)
     .filter((group) => !words || group.items.length > 0);
 }
 
-/** What happens to an item's bookings when it goes out of service. */
-export function outOfServiceImpact(liveBookings: number): string {
-  if (liveBookings === 0) return "Nobody has it booked.";
-  if (liveBookings === 1) return "1 upcoming booking stays in place and will be flagged.";
-  return `${liveBookings} upcoming bookings stay in place and will be flagged.`;
+/**
+ * What happens to an item's bookings when it goes out of service, given how
+ * many are out now (active) and how many are still to start (upcoming).
+ */
+export function outOfServiceImpact(counts: { active: number; upcoming: number }): string {
+  const { active, upcoming } = counts;
+  if (active + upcoming === 0) return "Nobody has it booked.";
+  const parts: string[] = [];
+  if (active > 0) parts.push(active === 1 ? "The booking that's out now" : `${active} bookings that are out now`);
+  if (upcoming > 0) {
+    const text = upcoming === 1 ? "1 upcoming booking" : `${upcoming} upcoming bookings`;
+    parts.push(parts.length ? text : text[0].toUpperCase() + text.slice(1));
+  }
+  const verb = active + upcoming === 1 ? "stays" : "stay";
+  return `${parts.join(" and ")} ${verb} in place and will be flagged.`;
 }
 
 /** Every icon a category can use, in the order the picker shows them. */

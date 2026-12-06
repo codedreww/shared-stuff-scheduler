@@ -118,26 +118,30 @@ export function TimelineRow(props: {
           aria-hidden="true"
           className={cn("h-8 w-1 shrink-0 rounded-full", solidColorClasses[category.color], !bookable && "opacity-40")}
         />
-        <div className={cn("min-w-0 flex-1", !bookable && "opacity-60")}>
-          <p className="truncate text-sm font-medium">{item.name}</p>
-          <p className="truncate text-xs text-muted-foreground">
-            <span className="font-mono">{item.code}</span> · {item.location}
+        {/* Long names and places wrap onto a second line rather than being cut off. */}
+        <div className="min-w-0 flex-1" title={[item.name, item.code, item.location].filter(Boolean).join(" · ")}>
+          <p className={cn("line-clamp-2 text-sm leading-snug font-medium", !bookable && "text-muted-foreground")}>
+            {item.name}
           </p>
+          <p className="line-clamp-2 text-xs text-muted-foreground">
+            <span className="font-mono">{item.code}</span>
+            {item.location && <> · {item.location}</>}
+          </p>
+          {!bookable && (
+            <p className="mt-0.5 text-xs font-medium text-cat-orange">Out of service</p>
+          )}
         </div>
-        {bookable ? (
+        {bookable && (
           <Button
             ref={bookRef}
             variant="outline"
             size="sm"
+            data-book-item={item.id}
             aria-label={`Book ${item.name}`}
             onClick={(event) => ctx.onBook(item.id, event.currentTarget)}
           >
             Book
           </Button>
-        ) : (
-          <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
-            Out of service
-          </span>
         )}
       </div>
 
@@ -145,7 +149,7 @@ export function TimelineRow(props: {
         role="cell"
         ref={trackRef}
         className={cn(
-          "relative h-14 touch-pan-y select-none",
+          "relative min-h-14 touch-pan-y select-none",
           bookable ? "cursor-cell" : "cursor-not-allowed",
           !bookable &&
             "bg-[repeating-linear-gradient(135deg,var(--muted)_0_6px,transparent_6px_12px)]",
@@ -269,7 +273,7 @@ function BookingBar(props: { booking: Booking; item: Item; ctx: RowContext }) {
             <span className="hidden truncate @min-[5.5rem]:inline">{name}</span>
             <span className="truncate @min-[5.5rem]:hidden">{mine ? "You" : initials(name)}</span>
           </span>
-          <span className="hidden truncate text-[11px] opacity-80 @min-[9rem]:block">
+          <span className={cn("hidden truncate text-[11px] @min-[9rem]:block", !mine && "opacity-80")}>
             {formatShortSlot(booking.start)} – {formatShortSlot(booking.end)}
           </span>
         </span>

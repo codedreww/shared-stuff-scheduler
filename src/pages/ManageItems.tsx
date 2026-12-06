@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Boxes,
   CircleCheck,
@@ -38,6 +38,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { useApp } from "@/lib/app-context";
+import { bookingPhase } from "@/lib/booking";
 import type { Item } from "@/lib/booking";
 import { groupItems, outOfServiceImpact } from "@/lib/catalogue";
 import { deleteItem, updateItem } from "@/lib/store";
@@ -54,29 +55,54 @@ export function ManageItems() {
   const [query, setQuery] = useState("");
   const [dialog, setDialog] = useState<ItemDialogTarget | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
+  // The row's menu button, so focus goes back there when a confirmation
+  // closes; after a delete the row is gone, so the search box takes it.
+  const returnFocus = useRef<HTMLElement | null>(null);
+  const deleted = useRef(false);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const groups = groupItems(state.categories, state.items, query);
   const offline = state.items.filter((i) => i.status === "out_of_service").length;
+  /** Bookings on an item that are out now, and those still to start. */
+  const counts = (item: Item) => {
+    let active = 0;
+    let upcoming = 0;
+    for (const b of state.bookings) {
+      if (b.itemId !== item.id) continue;
+      const phase = bookingPhase(b, now);
+      if (phase === "active") active += 1;
+      else if (phase === "upcoming") upcoming += 1;
+    }
+    return { active, upcoming };
+  };
   const live = (item: Item) => liveBookingCount(item.id, state.bookings, now);
 
   const actions: RowActions = {
     edit: (item) => setDialog({ itemId: item.id }),
-    toggleService: (item) => {
+    toggleService: (item, opener) => {
+      returnFocus.current = opener;
       if (item.status === "active") setConfirm({ kind: "out-of-service", item });
-      else apply(updateItem(item.id, { status: "active" }, currentUser.id), "Back in service");
+      else apply(updateItem(item.id, { status: "active" }, currentUser.id), `${item.name} is back in service`);
     },
-    remove: (item) => setConfirm({ kind: "delete", item }),
+    remove: (item, opener) => {
+      returnFocus.current = opener;
+      deleted.current = false;
+      setConfirm({ kind: "delete", item });
+    },
   };
+
+  // Deleting is refused while bookings remain, so say so before offering it.
+  const blocked = confirm?.kind === "delete" ? live(confirm.item) : 0;
 
   function confirmAction() {
     if (!confirm) return;
     if (confirm.kind === "out-of-service") {
       apply(
         updateItem(confirm.item.id, { status: "out_of_service" }, currentUser.id),
-        "Marked out of service",
+        `${confirm.item.name} marked out of service`,
       );
     } else {
-      apply(deleteItem(confirm.item.id, currentUser.id), "Item removed");
+      deleted.current = apply(deleteItem(confirm.item.id, currentUser.id), `${confirm.item.name} deleted`);
     }
     setConfirm(null);
   }
@@ -109,6 +135,7 @@ export function ManageItems() {
             className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
           />
           <Input
+            ref={searchRef}
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -196,28 +223,48 @@ export function ManageItems() {
           if (!open) setConfirm(null);
         }}
       >
-        <AlertDialogContent>
-          {confirm && (
+        <AlertDialogContent
+          finalFocus={() => (deleted.current ? searchRef.current : returnFocus.current) ?? true}
+        >
+          {confirm && confirm.kind === "delete" && blocked > 0 ? (
             <>
               <AlertDialogHeader>
-                <AlertDialogTitle>
-                  {confirm.kind === "delete"
-                    ? `Delete ${confirm.item.name}?`
-                    : `Mark ${confirm.item.name} out of service?`}
-                </AlertDialogTitle>
+                <AlertDialogTitle>{confirm.item.name} can't be deleted yet</AlertDialogTitle>
                 <AlertDialogDescription>
-                  {confirm.kind === "delete"
-                    ? "It is removed from the catalogue along with its past bookings. This can't be undone."
-                    : `Nobody can book it until you return it to service. ${outOfServiceImpact(live(confirm.item))}`}
+                  {blocked === 1
+                    ? "It still has a booking that is out now or coming up."
+                    : `It still has ${blocked} bookings that are out now or coming up.`}{" "}
+                  Cancel them under My bookings (Everyone) first, or keep it out of service so nobody
+                  can book it.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>{confirm.kind === "delete" ? "Keep item" : "Keep in service"}</AlertDialogCancel>
-                <AlertDialogAction variant="destructive" onClick={confirmAction}>
-                  {confirm.kind === "delete" ? "Delete item" : "Mark out of service"}
-                </AlertDialogAction>
+                <AlertDialogCancel>Close</AlertDialogCancel>
               </AlertDialogFooter>
             </>
+          ) : (
+            confirm && (
+              <>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>
+                    {confirm.kind === "delete"
+                      ? `Delete ${confirm.item.name}?`
+                      : `Mark ${confirm.item.name} out of service?`}
+                  </AlertDialogTitle>
+                  <AlertDialogDescription>
+                    {confirm.kind === "delete"
+                      ? "It is removed from the catalogue along with its past bookings. This can't be undone."
+                      : `Nobody can book it until you return it to service. ${outOfServiceImpact(counts(confirm.item))}`}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>{confirm.kind === "delete" ? "Keep item" : "Keep in service"}</AlertDialogCancel>
+                  <AlertDialogAction variant="destructive" onClick={confirmAction}>
+                    {confirm.kind === "delete" ? "Delete item" : "Mark out of service"}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </>
+            )
           )}
         </AlertDialogContent>
       </AlertDialog>
@@ -227,8 +274,9 @@ export function ManageItems() {
 
 type RowActions = {
   edit(item: Item): void;
-  toggleService(item: Item): void;
-  remove(item: Item): void;
+  /** `opener` gets focus back when a confirmation closes. */
+  toggleService(item: Item, opener: HTMLElement | null): void;
+  remove(item: Item, opener: HTMLElement | null): void;
 };
 
 /** md and up: one table per category. */
@@ -242,7 +290,9 @@ function ItemTable(props: { items: Item[]; live(item: Item): number; actions: Ro
             <th scope="col" className="px-4 py-2.5 font-medium">Name</th>
             <th scope="col" className="w-1/4 px-4 py-2.5 font-medium">Location</th>
             <th scope="col" className="w-36 px-4 py-2.5 font-medium">Status</th>
-            <th scope="col" className="w-24 px-4 py-2.5 text-right font-medium">Upcoming</th>
+            <th scope="col" className="w-24 px-4 py-2.5 text-right font-medium" title="Bookings out now or coming up">
+              Bookings<span className="sr-only"> out now or coming up</span>
+            </th>
             <th scope="col" className="w-32 px-4 py-2.5">
               <span className="sr-only">Actions</span>
             </th>
@@ -311,7 +361,11 @@ function ItemCardRow(props: { item: Item; live: number; actions: RowActions }) {
         <div className="flex flex-col items-start gap-1 text-sm">
           <StatusBadge item={item} />
           <span className="text-muted-foreground">
-            {live === 0 ? "No upcoming bookings" : live === 1 ? "1 upcoming booking" : `${live} upcoming bookings`}
+            {live === 0
+              ? "Nothing booked"
+              : live === 1
+                ? "1 booking out now or coming up"
+                : `${live} bookings out now or coming up`}
           </span>
         </div>
         <RowButtons item={item} actions={props.actions} />
@@ -341,6 +395,7 @@ function StatusBadge(props: { item: Item }) {
 function RowButtons(props: { item: Item; actions: RowActions }) {
   const { item, actions } = props;
   const active = item.status === "active";
+  const menuRef = useRef<HTMLButtonElement>(null);
   return (
     <div className="flex items-center justify-end gap-1.5">
       <Button
@@ -354,17 +409,19 @@ function RowButtons(props: { item: Item; actions: RowActions }) {
       </Button>
       <DropdownMenu>
         <DropdownMenuTrigger
-          render={<Button variant="ghost" size="icon-sm" aria-label={`More actions for ${item.name}`} />}
+          render={
+            <Button ref={menuRef} variant="ghost" size="icon-sm" aria-label={`More actions for ${item.name}`} />
+          }
         >
           <MoreHorizontal aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">
-          <DropdownMenuItem onClick={() => actions.toggleService(item)}>
+          <DropdownMenuItem onClick={() => actions.toggleService(item, menuRef.current)}>
             {active ? <Wrench aria-hidden="true" /> : <CircleCheck aria-hidden="true" />}
             {active ? "Mark out of service" : "Return to service"}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" onClick={() => actions.remove(item)}>
+          <DropdownMenuItem variant="destructive" onClick={() => actions.remove(item, menuRef.current)}>
             <Trash2 aria-hidden="true" />
             Delete
           </DropdownMenuItem>

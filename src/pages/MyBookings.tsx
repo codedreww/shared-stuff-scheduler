@@ -183,7 +183,7 @@ export function MyBookings() {
               <span
                 className={cn(
                   "min-w-5 rounded-full px-1.5 text-xs tabular-nums",
-                  groups[phase].length > 0 ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground",
+                  groups[phase].length > 0 ? "bg-primary/15 text-foreground" : "bg-muted text-muted-foreground",
                 )}
               >
                 {groups[phase].length}
@@ -223,7 +223,7 @@ function ScopeSwitch(props: { value: Scope; onChange(value: Scope): void }) {
           aria-pressed={props.value === option.value}
           onClick={() => props.onChange(option.value)}
           className={cn(
-            "h-8 rounded-md px-4 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+            "h-10 rounded-md px-4 text-sm font-medium md:h-8 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
             props.value === option.value
               ? "bg-background text-foreground shadow-sm dark:bg-input/30"
               : "text-muted-foreground hover:text-foreground",
