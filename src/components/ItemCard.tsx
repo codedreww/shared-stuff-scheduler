@@ -1,9 +1,11 @@
 import { CalendarClock, MapPin } from "lucide-react";
 
 import { CategoryIcon } from "@/components/CategoryIcon";
+import { StatusDot } from "@/components/StatusDot";
 import { Button } from "@/components/ui/button";
 import { currentBooking, nextBooking } from "@/lib/booking";
 import type { Booking, Category, Item, User } from "@/lib/booking";
+import type { StatusTone } from "@/lib/colors";
 import { formatRange, formatSlot } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -24,7 +26,7 @@ export function ItemCard(props: {
   const nameOf = (b: Booking) =>
     b.userId === currentUserId ? "You" : (users.find((u) => u.id === b.userId)?.name ?? "Someone");
 
-  let status: { text: string; tone: "free" | "out" | "off" };
+  let status: { text: string; tone: StatusTone };
   if (!inService) status = { text: "Out of service", tone: "off" };
   else if (out) {
     const who = out.userId === currentUserId ? " · with you" : "";
@@ -51,15 +53,7 @@ export function ItemCard(props: {
 
       <div className="space-y-1 text-sm">
         <p className="flex items-center gap-2 font-medium">
-          <span
-            aria-hidden="true"
-            className={cn(
-              "size-2 shrink-0 rounded-full",
-              status.tone === "free" && "bg-primary",
-              status.tone === "out" && "bg-cat-orange",
-              status.tone === "off" && "bg-muted-foreground",
-            )}
-          />
+          <StatusDot tone={status.tone} />
           {status.text}
         </p>
         {next && (

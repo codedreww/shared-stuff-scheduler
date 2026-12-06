@@ -71,20 +71,20 @@ function SidebarLink({ item }: { item: NavItem }) {
       className={cn(
         "group relative flex h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
         active
-          ? "bg-primary/10 text-primary"
+          ? "bg-brand-soft text-brand"
           : "text-muted-foreground hover:bg-muted hover:text-foreground",
       )}
     >
       {active && (
         <span
           aria-hidden="true"
-          className="absolute inset-y-2 -left-3 w-1 rounded-r-full bg-primary"
+          className="absolute inset-y-2 -left-3 w-1 rounded-r-full bg-brand"
         />
       )}
       <Icon
         className={cn(
           "size-4.5 shrink-0",
-          active ? "text-primary" : "text-muted-foreground group-hover:text-foreground",
+          active ? "text-brand" : "text-muted-foreground group-hover:text-foreground",
         )}
       />
       {item.label}

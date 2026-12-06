@@ -3,6 +3,7 @@ import { AlertTriangle, Clock, Package, Pencil, X } from "lucide-react";
 
 import { BookingDialog, type BookingDraft } from "@/components/BookingDialog";
 import { CategoryIcon } from "@/components/CategoryIcon";
+import { StatusBadge } from "@/components/StatusDot";
 import { UserAvatar } from "@/components/UserAvatar";
 import {
   AlertDialog,
@@ -14,11 +15,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useApp } from "@/lib/app-context";
 import { bookingPhase } from "@/lib/booking";
 import type { Booking, BookingPhase } from "@/lib/booking";
+import { PHASE_TONES } from "@/lib/colors";
 import { formatRange } from "@/lib/format";
 import { cancelBooking } from "@/lib/store";
 import { dueBackText, isWithinDay, startsText } from "@/lib/summary";
@@ -101,11 +102,7 @@ function BookingRow(props: {
               </span>
             )}
             {!hidePhase && (
-              <Badge
-                variant={phase === "active" ? "default" : phase === "upcoming" ? "outline" : "secondary"}
-              >
-                {PHASE_LABELS[phase]}
-              </Badge>
+              <StatusBadge tone={PHASE_TONES[phase]}>{PHASE_LABELS[phase]}</StatusBadge>
             )}
           </div>
 
@@ -115,7 +112,7 @@ function BookingRow(props: {
             <p
               className={cn(
                 "flex items-center gap-1.5 text-sm",
-                timing.urgent ? "font-medium text-cat-orange" : "text-foreground",
+                timing.urgent ? "font-medium text-status-due-text" : "text-foreground",
               )}
             >
               <Clock className="size-3.5 shrink-0" aria-hidden="true" />
@@ -134,7 +131,7 @@ function BookingRow(props: {
           )}
 
           {warning && (
-            <p className="flex items-start gap-1.5 pt-0.5 text-sm font-medium text-cat-orange">
+            <p className="flex items-start gap-1.5 pt-0.5 text-sm font-medium text-status-off-text">
               <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
               {warning}
             </p>

@@ -141,3 +141,24 @@ export function availabilityByCategory(
 export function liveBookingCount(itemId: string, bookings: Booking[], now: Date): number {
   return bookings.filter((b) => b.itemId === itemId && bookingPhase(b, now) !== "past").length;
 }
+
+/**
+ * Every item sorted into one of three states right now: free to book, out
+ * with someone, or out of service (whether or not it is also out).
+ */
+export function itemStatusCounts(
+  items: Item[],
+  bookings: Booking[],
+  now: Date,
+): { free: number; out: number; offline: number } {
+  const out = new Set(
+    bookings.filter((b) => bookingPhase(b, now) === "active").map((b) => b.itemId),
+  );
+  const counts = { free: 0, out: 0, offline: 0 };
+  for (const item of items) {
+    if (item.status !== "active") counts.offline += 1;
+    else if (out.has(item.id)) counts.out += 1;
+    else counts.free += 1;
+  }
+  return counts;
+}

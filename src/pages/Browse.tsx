@@ -179,9 +179,9 @@ export function Browse() {
       {showHint && (
         <div
           role="note"
-          className="mb-4 flex items-start gap-3 rounded-xl border border-primary/30 bg-primary/[0.06] py-2.5 pr-2.5 pl-4 text-sm sm:items-center"
+          className="mb-4 flex items-start gap-3 rounded-xl border border-brand/30 bg-brand-soft/60 py-2.5 pr-2.5 pl-4 text-sm sm:items-center"
         >
-          <MousePointerClick aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary sm:mt-0" />
+          <MousePointerClick aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-brand sm:mt-0" />
           <p className="flex-1 text-pretty">
             <span className="font-medium">How to book: </span>
             <span className="hidden md:inline">
@@ -351,7 +351,7 @@ function Chip(props: { pressed: boolean; onClick(): void; children: React.ReactN
       className={cn(
         "inline-flex h-10 items-center gap-1.5 rounded-full md:h-8 border px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
         props.pressed
-          ? "border-primary bg-primary text-primary-foreground"
+          ? "border-brand/60 bg-brand-soft text-brand"
           : "bg-card text-muted-foreground hover:bg-muted hover:text-foreground",
       )}
     >
@@ -365,7 +365,7 @@ function Legend() {
   return (
     <ul aria-label="Legend" className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
       <li className="flex items-center gap-1.5">
-        <span aria-hidden="true" className="h-3 w-5 rounded-sm bg-primary" />
+        <span aria-hidden="true" className="h-3 w-5 rounded-sm bg-brand" />
         Your bookings
       </li>
       <li className="flex items-center gap-1.5">

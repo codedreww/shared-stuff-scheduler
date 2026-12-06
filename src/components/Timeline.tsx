@@ -101,16 +101,16 @@ export function Timeline(props: {
                     "flex flex-col items-center gap-0.5 py-2 text-xs",
                     i > 0 && "border-l border-border/70",
                     day < today && "bg-muted/70 text-muted-foreground dark:bg-black/25",
-                    isToday && "bg-primary/[0.05]",
+                    isToday && "bg-brand/[0.06]",
                   )}
                 >
-                  <span className={cn("font-medium uppercase tracking-wide text-muted-foreground", isToday && "text-primary")}>
+                  <span className={cn("font-medium uppercase tracking-wide text-muted-foreground", isToday && "text-brand")}>
                     {format(date, "EEE")}
                   </span>
                   <span
                     className={cn(
                       "inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-sm font-semibold tabular-nums",
-                      isToday && "bg-primary text-primary-foreground",
+                      isToday && "bg-brand text-brand-foreground",
                     )}
                   >
                     {format(date, "d")}

@@ -2,13 +2,13 @@ import { CalendarClock } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-/** The logo mark: a teal tile with a calendar-clock. */
+/** The logo mark: a periwinkle tile with a calendar-clock. */
 export function LogoMark(props: { className?: string }) {
   return (
     <span
       aria-hidden="true"
       className={cn(
-        "inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm ring-1 ring-primary/20",
+        "inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand text-brand-foreground shadow-sm ring-1 ring-brand/20",
         props.className,
       )}
     >

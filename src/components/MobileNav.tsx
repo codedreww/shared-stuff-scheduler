@@ -45,13 +45,13 @@ export function MobileNav() {
                 }}
                 className={cn(
                   "flex min-h-14 flex-col items-center justify-center gap-1 px-1 text-[0.7rem] font-medium outline-none transition-colors focus-visible:bg-muted",
-                  active ? "text-primary" : "text-muted-foreground hover:text-foreground",
+                  active ? "text-brand" : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 <span
                   className={cn(
                     "flex h-7 w-12 items-center justify-center rounded-full transition-colors",
-                    active && "bg-primary/12",
+                    active && "bg-brand-soft",
                   )}
                 >
                   <Icon className="size-5" strokeWidth={active ? 2.25 : 1.75} />

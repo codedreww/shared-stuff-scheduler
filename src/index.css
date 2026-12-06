@@ -39,6 +39,27 @@
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
+    --color-brand: var(--brand);
+    --color-brand-foreground: var(--brand-foreground);
+    --color-brand-soft: var(--brand-soft);
+    --color-status-free: var(--status-free);
+    --color-status-free-text: var(--status-free-text);
+    --color-status-free-soft: var(--status-free-soft);
+    --color-status-out: var(--status-out);
+    --color-status-out-text: var(--status-out-text);
+    --color-status-out-soft: var(--status-out-soft);
+    --color-status-upcoming: var(--status-upcoming);
+    --color-status-upcoming-text: var(--status-upcoming-text);
+    --color-status-upcoming-soft: var(--status-upcoming-soft);
+    --color-status-returned: var(--status-returned);
+    --color-status-returned-text: var(--status-returned-text);
+    --color-status-returned-soft: var(--status-returned-soft);
+    --color-status-off: var(--status-off);
+    --color-status-off-text: var(--status-off-text);
+    --color-status-off-soft: var(--status-off-soft);
+    --color-status-due: var(--status-due);
+    --color-status-due-text: var(--status-due-text);
+    --color-status-due-soft: var(--status-due-soft);
     --color-cat-blue: var(--cat-blue);
     --color-cat-blue-soft: var(--cat-blue-soft);
     --color-cat-violet: var(--cat-violet);
@@ -59,40 +80,69 @@
 }
 
 :root {
-    /* Neutrals carry a faint cool tint so the teal accent sits naturally. */
-    --background: oklch(0.985 0.002 220);
-    --foreground: oklch(0.17 0.01 230);
+    /* Neutral greys with no tint: the colour comes from the periwinkle accent
+       and the status hues below, never from the surfaces. */
+    --background: oklch(0.985 0 0);
+    --foreground: oklch(0.17 0 0);
     --card: oklch(1 0 0);
-    --card-foreground: oklch(0.17 0.01 230);
+    --card-foreground: oklch(0.17 0 0);
     --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.17 0.01 230);
-    /* Teal accent. White text on it is about 5.4:1. */
-    --primary: oklch(0.51 0.09 186);
-    --primary-foreground: oklch(0.99 0 0);
-    --secondary: oklch(0.955 0.005 220);
-    --secondary-foreground: oklch(0.25 0.01 230);
-    --muted: oklch(0.96 0.004 220);
-    --muted-foreground: oklch(0.47 0.015 230);
-    --accent: oklch(0.955 0.012 190);
-    --accent-foreground: oklch(0.25 0.03 195);
-    --destructive: oklch(0.55 0.21 27);
-    --border: oklch(0.915 0.005 220);
-    --input: oklch(0.89 0.006 220);
-    --ring: oklch(0.6 0.1 186);
-    --chart-1: oklch(0.51 0.09 186);
+    --popover-foreground: oklch(0.17 0 0);
+    /* Primary actions are neutral: a near-black button with white text. */
+    --primary: oklch(0.2 0 0);
+    --primary-foreground: oklch(0.985 0 0);
+    --secondary: oklch(0.955 0 0);
+    --secondary-foreground: oklch(0.22 0 0);
+    --muted: oklch(0.96 0 0);
+    --muted-foreground: oklch(0.47 0 0);
+    --accent: oklch(0.955 0 0);
+    --accent-foreground: oklch(0.22 0 0);
+    --destructive: oklch(0.53 0.2 27);
+    --border: oklch(0.915 0 0);
+    --input: oklch(0.88 0 0);
+    --ring: #4458d6;
+    --chart-1: #4458d6;
     --chart-2: oklch(0.49 0.2 262);
     --chart-3: oklch(0.49 0.22 293);
     --chart-4: oklch(0.55 0.19 40);
     --chart-5: oklch(0.52 0.21 2);
     --radius: 0.625rem;
     --sidebar: oklch(1 0 0);
-    --sidebar-foreground: oklch(0.17 0.01 230);
-    --sidebar-primary: oklch(0.51 0.09 186);
-    --sidebar-primary-foreground: oklch(0.99 0 0);
-    --sidebar-accent: oklch(0.96 0.004 220);
-    --sidebar-accent-foreground: oklch(0.25 0.01 230);
-    --sidebar-border: oklch(0.915 0.005 220);
-    --sidebar-ring: oklch(0.6 0.1 186);
+    --sidebar-foreground: oklch(0.17 0 0);
+    --sidebar-primary: oklch(0.2 0 0);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.96 0 0);
+    --sidebar-accent-foreground: oklch(0.22 0 0);
+    --sidebar-border: oklch(0.915 0 0);
+    --sidebar-ring: #4458d6;
+
+    /* The one accent: periwinkle. Deep enough here for text on white (about
+       6:1); used for the active page, links, focus, selected chips, the logo
+       and your own bookings. */
+    --brand: #4458d6;
+    --brand-foreground: #ffffff;
+    --brand-soft: #eceffd;
+
+    /* Status hues. `--status-x` fills dots, bars and meters; `-text` is for
+       words (at least 4.5:1 on cards and on its own `-soft` tint). */
+    --status-free: #16a34a;
+    --status-free-text: #12753a;
+    --status-free-soft: #e8f6ed;
+    --status-out: #f59e0b;
+    --status-out-text: #975a06;
+    --status-out-soft: #fdf3dc;
+    --status-upcoming: #6273ee;
+    --status-upcoming-text: #4458d6;
+    --status-upcoming-soft: #eceffd;
+    --status-returned: #a3a3a3;
+    --status-returned-text: oklch(0.47 0 0);
+    --status-returned-soft: #f1f1f1;
+    --status-off: #e5484d;
+    --status-off-text: #c0262d;
+    --status-off-soft: #fdecec;
+    --status-due: #f76b15;
+    --status-due-text: #bd3e0c;
+    --status-due-soft: #feefe4;
 
     /* Category colours. The strong value is used for icons and text on its
        soft tint and on white (at least 4.5:1); the soft value is a tile fill. */
@@ -109,38 +159,62 @@
 }
 
 .dark {
-    --background: oklch(0.16 0.008 230);
-    --foreground: oklch(0.96 0.004 220);
-    --card: oklch(0.2 0.01 230);
-    --card-foreground: oklch(0.96 0.004 220);
-    --popover: oklch(0.21 0.01 230);
-    --popover-foreground: oklch(0.96 0.004 220);
-    /* Brighter teal on dark; dark text on it is about 9:1. */
-    --primary: oklch(0.78 0.12 183);
-    --primary-foreground: oklch(0.2 0.03 190);
-    --secondary: oklch(0.26 0.01 230);
-    --secondary-foreground: oklch(0.96 0.004 220);
-    --muted: oklch(0.25 0.01 230);
-    --muted-foreground: oklch(0.72 0.012 225);
-    --accent: oklch(0.28 0.025 195);
-    --accent-foreground: oklch(0.96 0.004 220);
+    /* Near-black page, slightly lighter cards, hairline borders. */
+    --background: oklch(0.13 0 0);
+    --foreground: oklch(0.96 0 0);
+    --card: oklch(0.18 0 0);
+    --card-foreground: oklch(0.96 0 0);
+    --popover: oklch(0.2 0 0);
+    --popover-foreground: oklch(0.96 0 0);
+    /* Primary actions: a white button with dark text. */
+    --primary: oklch(0.97 0 0);
+    --primary-foreground: oklch(0.17 0 0);
+    --secondary: oklch(0.24 0 0);
+    --secondary-foreground: oklch(0.96 0 0);
+    --muted: oklch(0.23 0 0);
+    --muted-foreground: oklch(0.72 0 0);
+    --accent: oklch(0.25 0 0);
+    --accent-foreground: oklch(0.96 0 0);
     --destructive: oklch(0.7 0.19 22);
     --border: oklch(1 0 0 / 9%);
     --input: oklch(1 0 0 / 14%);
-    --ring: oklch(0.65 0.11 185);
-    --chart-1: oklch(0.78 0.12 183);
+    --ring: #8fa0ff;
+    --chart-1: #8fa0ff;
     --chart-2: oklch(0.78 0.11 255);
     --chart-3: oklch(0.78 0.12 293);
     --chart-4: oklch(0.8 0.13 60);
     --chart-5: oklch(0.79 0.13 350);
-    --sidebar: oklch(0.185 0.009 230);
-    --sidebar-foreground: oklch(0.96 0.004 220);
-    --sidebar-primary: oklch(0.78 0.12 183);
-    --sidebar-primary-foreground: oklch(0.2 0.03 190);
-    --sidebar-accent: oklch(0.25 0.01 230);
-    --sidebar-accent-foreground: oklch(0.96 0.004 220);
-    --sidebar-border: oklch(1 0 0 / 9%);
-    --sidebar-ring: oklch(0.65 0.11 185);
+    --sidebar: oklch(0.15 0 0);
+    --sidebar-foreground: oklch(0.96 0 0);
+    --sidebar-primary: oklch(0.97 0 0);
+    --sidebar-primary-foreground: oklch(0.17 0 0);
+    --sidebar-accent: oklch(0.23 0 0);
+    --sidebar-accent-foreground: oklch(0.96 0 0);
+    --sidebar-border: oklch(1 0 0 / 8%);
+    --sidebar-ring: #8fa0ff;
+
+    --brand: #8fa0ff;
+    --brand-foreground: #0d1030;
+    --brand-soft: #1f2447;
+
+    --status-free: #4ade80;
+    --status-free-text: #4ade80;
+    --status-free-soft: #11291a;
+    --status-out: #fbbf24;
+    --status-out-text: #fbbf24;
+    --status-out-soft: #2d2410;
+    --status-upcoming: #8fa0ff;
+    --status-upcoming-text: #8fa0ff;
+    --status-upcoming-soft: #1f2447;
+    --status-returned: #7a7a7a;
+    --status-returned-text: oklch(0.72 0 0);
+    --status-returned-soft: #262626;
+    --status-off: #f87171;
+    --status-off-text: #f87171;
+    --status-off-soft: #321717;
+    --status-due: #fb923c;
+    --status-due-text: #fb923c;
+    --status-due-soft: #321e10;
 
     --cat-blue: oklch(0.8 0.1 255);
     --cat-blue-soft: oklch(0.3 0.07 262);

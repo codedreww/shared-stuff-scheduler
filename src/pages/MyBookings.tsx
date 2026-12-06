@@ -183,7 +183,7 @@ export function MyBookings() {
               <span
                 className={cn(
                   "min-w-5 rounded-full px-1.5 text-xs tabular-nums",
-                  groups[phase].length > 0 ? "bg-primary/15 text-foreground" : "bg-muted text-muted-foreground",
+                  groups[phase].length > 0 ? "bg-brand-soft text-brand" : "bg-muted text-muted-foreground",
                 )}
               >
                 {groups[phase].length}

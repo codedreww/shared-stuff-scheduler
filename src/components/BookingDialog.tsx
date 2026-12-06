@@ -283,7 +283,7 @@ function BookingForm(props: { draft: BookingDraft; onDone(): void; onBooked?(): 
           aria-live="polite"
           className={cn(
             "rounded-lg border px-3 py-2.5 text-sm",
-            shownKind === "ok" && "border-primary/30 bg-primary/5 text-foreground",
+            shownKind === "ok" && "border-status-free/40 bg-status-free-soft text-foreground",
             shownKind === "info" && "bg-muted/50 text-muted-foreground",
             shownKind === "problem" && "border-destructive/30 bg-destructive/5 text-foreground",
             nudged && shownKind !== "ok" && "ring-2 ring-destructive/30",
@@ -291,7 +291,7 @@ function BookingForm(props: { draft: BookingDraft; onDone(): void; onBooked?(): 
         >
           <p className="flex items-start gap-2">
             {shownKind === "ok" && (
-              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-status-free-text" aria-hidden="true" />
             )}
             {shownKind === "info" && <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />}
             {shownKind === "problem" && (

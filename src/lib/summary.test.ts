@@ -9,6 +9,7 @@ import {
   greeting,
   groupByPhase,
   isWithinDay,
+  itemStatusCounts,
   liveBookingCount,
   relativeSlot,
   startingToday,
@@ -184,5 +185,17 @@ describe("liveBookingCount", () => {
     ];
     expect(liveBookingCount("v1", bookings, NOW)).toBe(2);
     expect(liveBookingCount("v3", bookings, NOW)).toBe(0);
+  });
+});
+
+describe("itemStatusCounts", () => {
+  it("counts each item once: out of service first, then out, else free", () => {
+    const items = [item("a", "c"), item("b", "c"), item("c", "c"), item("d", "c", "out_of_service")];
+    const bookings = [
+      b("1", "a", "2026-12-07T09:00", "2026-12-08T09:00"), // out now
+      b("2", "b", "2026-12-08T09:00", "2026-12-09T09:00"), // upcoming: still free
+      b("3", "d", "2026-12-07T09:00", "2026-12-08T09:00"), // out but out of service
+    ];
+    expect(itemStatusCounts(items, bookings, NOW)).toEqual({ free: 2, out: 1, offline: 1 });
   });
 });

@@ -15,6 +15,7 @@ import { CategoryIcon } from "@/components/CategoryIcon";
 import { EmptyState } from "@/components/EmptyState";
 import { PageHeader } from "@/components/PageHeader";
 import { StatTile } from "@/components/StatTile";
+import { StatusDot } from "@/components/StatusDot";
 import { UserAvatar } from "@/components/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { useApp } from "@/lib/app-context";
@@ -27,8 +28,10 @@ import {
   greeting,
   groupByPhase,
   isWithinDay,
+  itemStatusCounts,
   startingToday,
 } from "@/lib/summary";
+import { statusDotClasses, type StatusTone } from "@/lib/colors";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
 
@@ -71,11 +74,12 @@ export function Dashboard() {
           label="Out with you now"
           value={mine.active.length}
           icon={PackageOpen}
-          tone={dueSoon > 0 ? "warning" : "default"}
+          tone="out"
           hint={dueSoon > 0 ? `${dueSoon} due back within a day` : undefined}
+          hintTone="due"
         />
-        <StatTile label="Coming up" value={mine.upcoming.length} icon={CalendarClock} />
-        <StatTile label="Items free right now" value={`${free} of ${total}`} icon={PackageCheck} />
+        <StatTile label="Coming up" value={mine.upcoming.length} icon={CalendarClock} tone="upcoming" />
+        <StatTile label="Items free right now" value={`${free} of ${total}`} icon={PackageCheck} tone="free" />
       </section>
 
       <div className="mt-10 grid gap-10 lg:grid-cols-2 lg:gap-8">
@@ -157,18 +161,21 @@ function CompanyToday() {
   const out = groupByPhase(state.bookings, now).active;
   const dueToday = dueBackToday(state.bookings, now);
   const starting = startingToday(state.bookings, now);
-  const offline = state.items.filter((i) => i.status === "out_of_service").length;
+  const counts = itemStatusCounts(state.items, state.bookings, now);
+  const offline = counts.offline;
 
   return (
     <section aria-labelledby="company-heading" className="mt-12 border-t pt-8">
       <div className="mb-6 space-y-1">
-        <p className="text-xs font-semibold tracking-wide text-primary uppercase">Admin</p>
+        <p className="text-xs font-semibold tracking-wide text-brand uppercase">Admin</p>
         <h2 id="company-heading" className="text-xl font-semibold tracking-tight">
           Across the company
         </h2>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-[3fr_2fr]">
+      <StatusBreakdown counts={counts} />
+
+      <div className="mt-8 grid gap-8 lg:grid-cols-[3fr_2fr]">
         <Section title={`Out right now (${out.length})`}>
           <BookingList
             label="Out right now"
@@ -191,14 +198,14 @@ function CompanyToday() {
           <div
             className={cn(
               "flex items-center gap-3 rounded-xl border p-4",
-              offline > 0 ? "border-cat-orange/30 bg-cat-orange-soft/40" : "bg-card",
+              offline > 0 ? "border-status-off/30 bg-status-off-soft" : "bg-card",
             )}
           >
             <span
               aria-hidden="true"
               className={cn(
                 "inline-flex size-10 shrink-0 items-center justify-center rounded-lg",
-                offline > 0 ? "bg-cat-orange-soft text-cat-orange" : "bg-muted text-muted-foreground",
+                offline > 0 ? "bg-card text-status-off-text" : "bg-muted text-muted-foreground",
               )}
             >
               {offline > 0 ? <AlertTriangle className="size-5" /> : <Wrench className="size-5" />}
@@ -271,16 +278,59 @@ function Section(props: { title: string; action?: ReactNode; className?: string;
   );
 }
 
-/** One small bar per in-service item: filled when free. */
+/** One small bar per in-service item: green when free, amber when out. */
 function Meter(props: { free: number; total: number }) {
   return (
     <span aria-hidden="true" className="mt-2 flex gap-1">
       {Array.from({ length: props.total }, (_, i) => (
         <span
           key={i}
-          className={cn("h-1.5 flex-1 rounded-full", i < props.free ? "bg-primary" : "bg-muted")}
+          className={cn("h-1.5 flex-1 rounded-full", i < props.free ? "bg-status-free" : "bg-status-out")}
         />
       ))}
     </span>
+  );
+}
+
+/**
+ * Every item by its state right now, as one proportion bar with a legend
+ * underneath: free, out, out of service.
+ */
+function StatusBreakdown(props: { counts: { free: number; out: number; offline: number } }) {
+  const { free, out, offline } = props.counts;
+  const total = free + out + offline;
+  const parts: { tone: StatusTone; label: string; count: number }[] = [
+    { tone: "free", label: "Free now", count: free },
+    { tone: "out", label: "Out now", count: out },
+    { tone: "off", label: "Out of service", count: offline },
+  ];
+  return (
+    <section aria-labelledby="by-status-heading" className="rounded-xl border bg-card p-4 shadow-xs sm:p-5">
+      <h3 id="by-status-heading" className="text-sm font-semibold">
+        Items by status
+      </h3>
+      {total > 0 && (
+        <div aria-hidden="true" className="mt-3 flex h-2 gap-0.5 overflow-hidden rounded-full">
+          {parts
+            .filter((p) => p.count > 0)
+            .map((p) => (
+              <span
+                key={p.tone}
+                className={cn("h-full first:rounded-l-full last:rounded-r-full", statusDotClasses[p.tone])}
+                style={{ flexGrow: p.count }}
+              />
+            ))}
+        </div>
+      )}
+      <ul className="mt-3 grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-3">
+        {parts.map((p) => (
+          <li key={p.tone} className="flex items-center gap-2">
+            <StatusDot tone={p.tone} />
+            <span className="flex-1 text-muted-foreground">{p.label}</span>
+            <span className="font-medium tabular-nums">{p.count}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

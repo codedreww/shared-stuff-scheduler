@@ -17,6 +17,7 @@ import { CategoryIcon } from "@/components/CategoryIcon";
 import { EmptyState } from "@/components/EmptyState";
 import { ItemDialog, type ItemDialogTarget } from "@/components/ItemDialog";
 import { PageHeader } from "@/components/PageHeader";
+import { StatusBadge } from "@/components/StatusDot";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,7 +28,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -316,7 +316,7 @@ function ItemTable(props: { items: Item[]; live(item: Item): number; actions: Ro
                   {item.location || "—"}
                 </td>
                 <td className="px-4 py-3">
-                  <StatusBadge item={item} />
+                  <ServiceBadge item={item} />
                 </td>
                 <td className="px-4 py-3 text-right tabular-nums">
                   {live > 0 ? live : <span className="text-muted-foreground">None</span>}
@@ -359,7 +359,7 @@ function ItemCardRow(props: { item: Item; live: number; actions: RowActions }) {
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-col items-start gap-1 text-sm">
-          <StatusBadge item={item} />
+          <ServiceBadge item={item} />
           <span className="text-muted-foreground">
             {live === 0
               ? "Nothing booked"
@@ -374,20 +374,14 @@ function ItemCardRow(props: { item: Item; live: number; actions: RowActions }) {
   );
 }
 
-function StatusBadge(props: { item: Item }) {
+function ServiceBadge(props: { item: Item }) {
   if (props.item.status === "active") {
-    return (
-      <Badge variant="outline" className="text-muted-foreground">
-        <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />
-        Active
-      </Badge>
-    );
+    return <StatusBadge tone="free">In service</StatusBadge>;
   }
   return (
-    <Badge className="bg-cat-orange-soft text-cat-orange">
-      <Wrench data-icon="inline-start" aria-hidden="true" />
+    <StatusBadge tone="off" className="border-status-off/40 bg-status-off-soft text-status-off-text">
       Out of service
-    </Badge>
+    </StatusBadge>
   );
 }
 

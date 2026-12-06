@@ -2,12 +2,13 @@ import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import { TriangleAlert } from "lucide-react";
 
 import type { BookingDraft } from "@/components/BookingDialog";
+import { StatusDot } from "@/components/StatusDot";
 import { UserAvatar } from "@/components/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { bookingPhase, isItemFree, nights, parseSlotKey, toDateKey } from "@/lib/booking";
 import type { Booking, Category, Item, User } from "@/lib/booking";
-import { solidColorClasses } from "@/lib/colors";
+import { PHASE_TONES, solidColorClasses } from "@/lib/colors";
 import { formatNights, formatRange, formatShortSlot, initials } from "@/lib/format";
 import { barFor, draftRange, slotAt } from "@/lib/timeline";
 import { cn } from "@/lib/utils";
@@ -130,7 +131,10 @@ export function TimelineRow(props: {
             {item.location && <> · {item.location}</>}
           </p>
           {!bookable && (
-            <p className="mt-0.5 text-xs font-medium text-cat-orange">Out of service</p>
+            <p className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-status-off-text">
+              <StatusDot tone="off" className="size-1.5" />
+              Out of service
+            </p>
           )}
         </div>
         {bookable && (
@@ -176,8 +180,8 @@ export function TimelineRow(props: {
               "absolute inset-y-0",
               i > 0 && "border-l border-border/70",
               day < today && "cursor-default bg-muted/70 dark:bg-black/25",
-              day === today && "bg-primary/[0.05]",
-              bookable && day >= today && !drag && "hover:bg-primary/10",
+              day === today && "bg-brand/[0.06]",
+              bookable && day >= today && !drag && "hover:bg-brand/10",
             )}
             style={{ left: `${(i * 100) / WEEK_DAYS}%`, width: `${100 / WEEK_DAYS}%` }}
           />
@@ -202,7 +206,7 @@ export function TimelineRow(props: {
               "pointer-events-none absolute inset-y-1.5 z-30 flex items-center overflow-hidden rounded-md border-2 border-dashed px-2 text-xs font-medium whitespace-nowrap",
               previewClash
                 ? "border-destructive bg-destructive/10 text-destructive"
-                : "border-primary bg-primary/10 text-primary",
+                : "border-brand bg-brand-soft text-brand",
             )}
             style={{ left: `${previewBar.leftPct}%`, width: `${previewBar.widthPct}%` }}
           >
@@ -260,7 +264,7 @@ function BookingBar(props: { booking: Booking; item: Item; ctx: RowContext }) {
           "@container absolute inset-y-1.5 z-20 flex min-w-1.5 cursor-pointer items-center overflow-hidden rounded-md text-left outline-none transition-colors",
           "focus-visible:ring-3 focus-visible:ring-ring/60 focus-visible:ring-offset-1 focus-visible:ring-offset-card",
           mine
-            ? "bg-primary text-primary-foreground shadow-sm hover:bg-primary/90"
+            ? "bg-brand text-brand-foreground shadow-sm hover:bg-brand/90"
             : "bg-[color-mix(in_oklch,var(--card),var(--foreground)_12%)] text-foreground ring-1 ring-foreground/15 ring-inset hover:bg-[color-mix(in_oklch,var(--card),var(--foreground)_18%)]",
           phase === "past" && "opacity-55",
           bar.clippedStart && "rounded-l-none",
@@ -295,11 +299,12 @@ function BookingBar(props: { booking: Booking; item: Item; ctx: RowContext }) {
           <p>{range}</p>
           <p className="text-xs text-muted-foreground">
             {formatNights(nights(booking.start, booking.end))} ·{" "}
+            <StatusDot tone={PHASE_TONES[phase]} className="mx-0.5 size-1.5 align-middle" />
             {phase === "upcoming" ? "Not picked up yet" : phase === "active" ? "Out now" : "Returned"}
           </p>
         </div>
         {outOfService && phase !== "past" && (
-          <p className="flex items-start gap-1.5 text-xs text-destructive">
+          <p className="flex items-start gap-1.5 text-xs text-status-off-text">
             <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
             This item is out of service. Check with the desk before pick-up.
           </p>
