@@ -1,0 +1,219 @@
+import { addDays } from "date-fns";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { createSeedState } from "@/data/seed";
+import { findConflict, toDateKey, toSlotKey } from "@/lib/booking";
+import {
+  addBooking,
+  addCategory,
+  addItem,
+  cancelBooking,
+  deleteItem,
+  getSessionUserId,
+  loadState,
+  resetState,
+  setSessionUserId,
+  updateBooking,
+} from "@/lib/store";
+
+const ADMIN = "u1";
+const MARY = "u2";
+const STEVEN = "u3";
+
+/** A slot key `days` from today at `hour`, so tests are always in the future. */
+function slot(days: number, hour: number): string {
+  return toSlotKey(toDateKey(addDays(new Date(), days)), hour);
+}
+
+/** A request on S-04 far enough ahead to be free in the seed. */
+function farRequest(userId = MARY) {
+  return { itemId: "s-04", userId, start: slot(12, 9), end: slot(13, 9) };
+}
+
+beforeEach(() => {
+  resetState();
+});
+
+describe("seed data", () => {
+  it("has no conflicts and valid references", () => {
+    const { users, items, bookings } = createSeedState(new Date());
+    for (const b of bookings) {
+      expect(users.some((u) => u.id === b.userId)).toBe(true);
+      expect(items.some((i) => i.id === b.itemId)).toBe(true);
+      expect(findConflict(b, bookings, b.id)).toBeUndefined();
+    }
+  });
+
+  it("books nothing on the out-of-service item", () => {
+    const { bookings } = createSeedState(new Date());
+    expect(bookings.some((b) => b.itemId === "p-02")).toBe(false);
+  });
+});
+
+describe("addBooking", () => {
+  it("saves a booking, then refuses the same request again", () => {
+    const first = addBooking(farRequest());
+    expect(first.ok).toBe(true);
+    if (first.ok) expect(first.value.userId).toBe(MARY);
+
+    const second = addBooking(farRequest());
+    expect(second.ok).toBe(false);
+  });
+});
+
+describe("updateBooking", () => {
+  it("accepts the same times without clashing with itself", () => {
+    const added = addBooking(farRequest());
+    if (!added.ok) throw new Error("setup failed");
+    const { id, itemId, start, end } = added.value;
+    expect(updateBooking(id, MARY, { itemId, start, end }).ok).toBe(true);
+  });
+
+  it("refuses someone who does not own the booking", () => {
+    const added = addBooking(farRequest());
+    if (!added.ok) throw new Error("setup failed");
+    const { id, itemId, start, end } = added.value;
+    const result = updateBooking(id, STEVEN, { itemId, start, end });
+    expect(result).toMatchObject({
+      ok: false,
+      reason: "You can only change your own bookings.",
+    });
+  });
+
+  it("refuses a booking that has already started", () => {
+    // Seed booking 1 started yesterday and belongs to Mary.
+    const seed = loadState().bookings.find((b) => b.id === "seed-1")!;
+    const result = updateBooking(seed.id, MARY, {
+      itemId: seed.itemId,
+      start: seed.start,
+      end: seed.end,
+    });
+    expect(result).toMatchObject({
+      ok: false,
+      reason: "A booking that has started can't be changed. Cancel it instead.",
+    });
+  });
+
+  it("reports a missing booking", () => {
+    const result = updateBooking("nope", MARY, farRequest());
+    expect(result).toMatchObject({
+      ok: false,
+      reason: "That booking no longer exists.",
+    });
+  });
+});
+
+describe("cancelBooking", () => {
+  it("lets an admin cancel someone else's booking", () => {
+    const added = addBooking(farRequest());
+    if (!added.ok) throw new Error("setup failed");
+    const result = cancelBooking(added.value.id, ADMIN);
+    expect(result.ok).toBe(true);
+    expect(loadState().bookings.some((b) => b.id === added.value.id)).toBe(false);
+  });
+
+  it("refuses another employee", () => {
+    const added = addBooking(farRequest());
+    if (!added.ok) throw new Error("setup failed");
+    expect(cancelBooking(added.value.id, STEVEN).ok).toBe(false);
+  });
+});
+
+describe("items", () => {
+  const input = {
+    code: " L-01 ",
+    name: " Dell XPS ",
+    categoryId: "vehicles",
+    description: "Laptop",
+    location: "Desk 2",
+    status: "active" as const,
+  };
+
+  it("refuses an employee", () => {
+    expect(addItem(input, MARY)).toMatchObject({
+      ok: false,
+      reason: "Only an admin can manage items.",
+    });
+  });
+
+  it("trims name and code when an admin adds an item", () => {
+    const result = addItem(input, ADMIN);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.code).toBe("L-01");
+      expect(result.value.name).toBe("Dell XPS");
+    }
+  });
+
+  it("refuses a duplicate code, ignoring case", () => {
+    expect(addItem({ ...input, code: "v-01" }, ADMIN)).toMatchObject({
+      ok: false,
+      reason: "That code is already used by another item.",
+    });
+  });
+
+  it("refuses an empty name or code", () => {
+    expect(addItem({ ...input, name: "  " }, ADMIN)).toMatchObject({
+      reason: "Enter a name.",
+    });
+    expect(addItem({ ...input, code: "" }, ADMIN)).toMatchObject({
+      reason: "Enter a code.",
+    });
+  });
+
+  it("refuses deleting an item that has an upcoming booking", () => {
+    const added = addBooking(farRequest());
+    expect(added.ok).toBe(true);
+    expect(deleteItem("s-04", ADMIN)).toMatchObject({
+      ok: false,
+      reason: "This item still has bookings. Mark it out of service instead.",
+    });
+  });
+
+  it("deletes an item with no live bookings", () => {
+    // P-02 has none.
+    expect(deleteItem("p-02", ADMIN).ok).toBe(true);
+    expect(loadState().items.some((i) => i.id === "p-02")).toBe(false);
+  });
+});
+
+describe("addCategory", () => {
+  it("is admin only", () => {
+    const category = { name: "Laptops", icon: "laptop" as const, color: "green" as const };
+    expect(addCategory(category, MARY).ok).toBe(false);
+    const result = addCategory(category, ADMIN);
+    expect(result.ok).toBe(true);
+  });
+});
+
+describe("session", () => {
+  it("stores and clears the signed-in user", () => {
+    expect(getSessionUserId()).toBeNull();
+    setSessionUserId(MARY);
+    expect(getSessionUserId()).toBe(MARY);
+    setSessionUserId(null);
+    expect(getSessionUserId()).toBeNull();
+  });
+});
+
+describe("old data", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("ignores a :v1 entry and seeds fresh :v2 state", async () => {
+    const data = new Map<string, string>([
+      ["shared-stuff-scheduler:v1", JSON.stringify({ users: [], bookings: [] })],
+    ]);
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => data.get(k) ?? null,
+      setItem: (k: string, v: string) => void data.set(k, v),
+      removeItem: (k: string) => void data.delete(k),
+    });
+
+    // A fresh copy of the store, so no memory fallback is left from other tests.
+    vi.resetModules();
+    const fresh = await import("@/lib/store");
+    const state = fresh.loadState();
+    expect(state.items.length).toBeGreaterThan(0);
+    expect(data.has("shared-stuff-scheduler:v2")).toBe(true);
+  });
+});
