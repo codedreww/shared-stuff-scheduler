@@ -62,12 +62,12 @@ export function ItemLink(props: { item: Item; className?: string; children: Reac
   );
 }
 
-/** An item's name styled as a link inside ItemLink: underlined faintly, periwinkle on hover. */
+/** An item's name inside ItemLink: plain at rest, underlined on hover and keyboard focus. */
 export function ItemName(props: { className?: string; children: ReactNode }) {
   return (
     <span
       className={cn(
-        "underline decoration-foreground/25 underline-offset-[3px] transition-colors group-hover/item:text-brand group-hover/item:decoration-brand/60 group-focus-visible/item:text-brand",
+        "decoration-foreground/40 underline-offset-[3px] group-hover/item:underline group-focus-visible/item:underline",
         props.className,
       )}
     >

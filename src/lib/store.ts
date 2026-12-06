@@ -1,7 +1,7 @@
 // Storage layer. The only file that touches localStorage.
 
 import { createSeedState } from "@/data/seed";
-import { bookingPhase, validateBooking, validateReturnChange } from "@/lib/booking";
+import { bookingPhase, nowSlotKey, validateBooking, validateReturnChange } from "@/lib/booking";
 import { isPhotoDataUrl } from "@/lib/photo";
 import type {
   Booking,
@@ -46,7 +46,7 @@ export const HINT_KEY = "shared-stuff-scheduler:browse-hint-dismissed";
 /** Used when localStorage is unavailable (e.g. some private windows) or full. */
 let memoryFallback: AppState | null = null;
 let memorySession: string | null = null;
-let memoryHintDismissed: string[] = [];
+let memoryHintDismissed = false;
 /**
  * Set once a save fails. From then on the memory copy is the truth, so a
  * booking that could not be saved still blocks the same slot.
@@ -197,7 +197,7 @@ export function resetState(): AppState {
   const seeded = createSeedState(new Date());
   write(seeded);
   // A fresh demo shows the first-run hint again.
-  memoryHintDismissed = [];
+  memoryHintDismissed = false;
   try {
     localStorage.removeItem(HINT_KEY);
   } catch {
@@ -226,29 +226,23 @@ export function setSessionUserId(userId: string | null): void {
   }
 }
 
-function readHintDismissed(): string[] {
+/**
+ * True once anyone using this browser has closed the Browse hint or made a
+ * booking. Kept apart from the session, so signing out doesn't bring it back.
+ */
+export function isBrowseHintDismissed(): boolean {
   try {
-    const raw = localStorage.getItem(HINT_KEY);
-    if (!raw) return memoryHintDismissed;
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : [];
+    return localStorage.getItem(HINT_KEY) !== null || memoryHintDismissed;
   } catch {
     return memoryHintDismissed;
   }
 }
 
-/** True once this person has closed the Browse hint or made a booking. */
-export function isBrowseHintDismissed(userId: string): boolean {
-  return readHintDismissed().includes(userId);
-}
-
-/** Stops showing the Browse hint to this person. */
-export function dismissBrowseHint(userId: string): void {
-  const ids = readHintDismissed();
-  if (ids.includes(userId)) return;
-  memoryHintDismissed = [...ids, userId];
+/** Stops showing the Browse hint in this browser. */
+export function dismissBrowseHint(): void {
+  memoryHintDismissed = true;
   try {
-    localStorage.setItem(HINT_KEY, JSON.stringify(memoryHintDismissed));
+    localStorage.setItem(HINT_KEY, "1");
   } catch {
     // Storage is blocked. The hint stays hidden until the page is closed.
   }
@@ -272,13 +266,20 @@ function isAdmin(state: AppState, userId: string): boolean {
 
 const NOT_ADMIN = "Only an admin can manage items.";
 
-/** Saves a booking if it passes every rule in booking.ts. */
+/** Admins can cancel anyone's booking, so they can't also compete for items. */
+export const ADMIN_CANNOT_BOOK = "Admins manage bookings and can't book items themselves.";
+
+export const ITEM_OUT_NOW =
+  "This item is out with someone right now. Mark it out of service once it's back.";
+
+/** Saves a booking if it passes every rule in booking.ts. Employees only. */
 export function addBooking(request: BookingRequest): StoreResult<Booking> {
   const state = loadState();
 
   if (!state.users.some((u) => u.id === request.userId)) {
     return fail(state, "That person no longer exists.");
   }
+  if (isAdmin(state, request.userId)) return fail(state, ADMIN_CANNOT_BOOK);
   const check = validateBooking(request, state.bookings, state.items, new Date());
   if (!check.ok) return { ...fail(state, check.reason), adjoining: check.adjoining };
 
@@ -309,6 +310,8 @@ export function updateBooking(
   if (existing.userId !== actorId) {
     return fail(state, "You can only change your own bookings.");
   }
+  // A booking an admin still holds from before this rule can only be cancelled.
+  if (isAdmin(state, actorId)) return fail(state, ADMIN_CANNOT_BOOK);
   const phase = bookingPhase(existing, now);
   if (phase === "past") return fail(state, "A booking that has ended can't be changed.");
   if (phase === "active" && (changes.itemId !== existing.itemId || changes.start !== existing.start)) {
@@ -346,6 +349,36 @@ export function cancelBooking(bookingId: string, actorId: string): StoreResult {
   const next = {
     ...state,
     bookings: state.bookings.filter((b) => b.id !== bookingId),
+  };
+  write(next);
+  return succeed(next);
+}
+
+/**
+ * Ends a booking that is out, as of the current hour: the item is back early
+ * and free for others. Its owner or any admin can do it. Bookings run on the
+ * hour, so one returned in the hour it was picked up is removed instead.
+ */
+export function returnBooking(bookingId: string, actorId: string): StoreResult {
+  const state = loadState();
+  const now = new Date();
+
+  const booking = state.bookings.find((b) => b.id === bookingId);
+  if (!booking) return fail(state, "That booking no longer exists.");
+  if (booking.userId !== actorId && !isAdmin(state, actorId)) {
+    return fail(state, "You can only change your own bookings.");
+  }
+  if (bookingPhase(booking, now) !== "active") {
+    return fail(state, "Only something that is out now can be returned.");
+  }
+
+  const end = nowSlotKey(now);
+  const next = {
+    ...state,
+    bookings:
+      end <= booking.start
+        ? state.bookings.filter((b) => b.id !== bookingId)
+        : state.bookings.map((b) => (b.id === bookingId ? { ...b, end } : b)),
   };
   write(next);
   return succeed(next);
@@ -397,7 +430,10 @@ export function addItem(input: ItemInput, actorId: string): StoreResult<Item> {
   return succeed<Item>(next, item);
 }
 
-/** Edits an item. Admin only. Existing bookings are left as they are. */
+/**
+ * Edits an item. Admin only. Existing bookings are left as they are. An item
+ * that is out with someone can't be taken out of service until it is back.
+ */
 export function updateItem(
   itemId: string,
   changes: Partial<ItemInput>,
@@ -408,6 +444,12 @@ export function updateItem(
 
   const existing = state.items.find((i) => i.id === itemId);
   if (!existing) return fail(state, "That item no longer exists.");
+
+  if (changes.status === "out_of_service" && existing.status === "active") {
+    const now = new Date();
+    const out = state.bookings.some((b) => b.itemId === itemId && bookingPhase(b, now) === "active");
+    if (out) return fail(state, ITEM_OUT_NOW);
+  }
 
   const merged: Item = withoutEmptyPhoto({ ...existing, ...changes });
   merged.name = merged.name.trim();

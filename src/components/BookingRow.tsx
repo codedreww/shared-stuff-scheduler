@@ -1,27 +1,18 @@
 import { useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, Clock, Package, Pencil, X } from "lucide-react";
+import { AlertTriangle, Clock, Package, PackageCheck, Pencil, X } from "lucide-react";
+
+import { EndBookingDialog, endBookingLabel } from "@/components/EndBookingDialog";
 
 import { BookingDialog, type BookingDraft } from "@/components/BookingDialog";
 import { ItemLink, ItemName, ItemThumbLink } from "@/components/ItemLink";
 import { StatusBadge } from "@/components/StatusDot";
 import { UserAvatar } from "@/components/UserAvatar";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { useApp } from "@/lib/app-context";
 import { bookingPhase } from "@/lib/booking";
 import type { Booking, BookingPhase } from "@/lib/booking";
 import { PHASE_TONES } from "@/lib/colors";
 import { formatRange } from "@/lib/format";
-import { cancelBooking } from "@/lib/store";
 import { dueBackText, isWithinDay, startsText } from "@/lib/summary";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
@@ -49,7 +40,7 @@ function BookingRow(props: {
   onCancel(booking: Booking): void;
 }) {
   const { booking, showOwner, hidePhase, readOnly } = props;
-  const { state, currentUser, isAdmin } = useApp();
+  const { state, currentUser, isAdmin, canBook } = useApp();
   const now = useNow();
 
   const item = state.items.find((i) => i.id === booking.itemId);
@@ -58,7 +49,7 @@ function BookingRow(props: {
   const phase = bookingPhase(booking, now);
   const own = booking.userId === currentUser.id;
 
-  const canEdit = !readOnly && own && phase !== "past" && item !== undefined;
+  const canEdit = !readOnly && canBook && own && phase !== "past" && item !== undefined;
   const canCancel = !readOnly && phase !== "past" && (own || isAdmin);
   const itemName = item?.name ?? "Removed item";
 
@@ -78,8 +69,7 @@ function BookingRow(props: {
   return (
     <li
       className={cn(
-        "flex flex-col gap-3 rounded-xl border bg-card p-3 shadow-xs @lg:flex-row @lg:items-center @lg:p-4",
-        phase === "past" && "bg-card/60",
+        "group/booking flex flex-col gap-3 py-3 @lg:flex-row @lg:items-center",
       )}
     >
       <div className="flex min-w-0 flex-1 gap-3">
@@ -106,7 +96,7 @@ function BookingRow(props: {
               )}
             </h3>
             {item && (
-              <span className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+              <span className="font-mono text-xs text-muted-foreground">
                 {item.code}
               </span>
             )}
@@ -121,7 +111,7 @@ function BookingRow(props: {
             <p
               className={cn(
                 "flex items-center gap-1.5 text-sm",
-                timing.urgent ? "font-medium text-status-due-text" : "text-foreground",
+                timing.urgent ? "font-medium text-status-due-text" : "text-muted-foreground",
               )}
             >
               <Clock className="size-3.5 shrink-0" aria-hidden="true" />
@@ -149,10 +139,12 @@ function BookingRow(props: {
       </div>
 
       {(canEdit || canCancel) && (
-        <div className="flex gap-2 pl-13 @lg:shrink-0 @lg:pl-0">
+        // Always visible, so nobody has to find them by hovering: under the
+        // details in narrow lists and on phones, beside them where there's room.
+        <div className="flex gap-1 pl-13 @lg:shrink-0 @lg:pl-0">
           {canEdit && (
             <Button
-              variant="outline"
+              variant="ghost"
               aria-label={phase === "active" ? `Change return for ${itemName}` : `Edit booking for ${itemName}`}
               onClick={(event) => props.onEdit(booking, event.currentTarget)}
             >
@@ -160,7 +152,17 @@ function BookingRow(props: {
               {phase === "active" ? "Change return" : "Edit"}
             </Button>
           )}
-          {canCancel && (
+          {canCancel && phase === "active" && (
+            <Button
+              variant="ghost"
+              aria-label={`${endBookingLabel(booking, now, own)}: ${itemName}${own ? "" : `, out with ${owner?.name ?? "someone else"}`}`}
+              onClick={() => props.onCancel(booking)}
+            >
+              <PackageCheck data-icon="inline-start" aria-hidden="true" />
+              {endBookingLabel(booking, now, own)}
+            </Button>
+          )}
+          {canCancel && phase !== "active" && (
             <Button
               variant="ghost"
               className="text-destructive hover:bg-destructive/10 hover:text-destructive"
@@ -190,21 +192,17 @@ export function BookingList(props: {
   readOnly?: boolean;
   empty?: ReactNode;
 }) {
-  const { state, currentUser, apply } = useApp();
   const [draft, setDraft] = useState<BookingDraft | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Booking | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const confirmedRef = useRef(false);
-
-  const cancelItem = cancelTarget && state.items.find((i) => i.id === cancelTarget.itemId);
-  const cancelOwner = cancelTarget && state.users.find((u) => u.id === cancelTarget.userId);
 
   return (
     <>
       {props.bookings.length === 0 ? (
         props.empty
       ) : (
-        <ul ref={listRef} tabIndex={-1} aria-label={props.label} className="@container space-y-2.5 outline-none">
+        <ul ref={listRef} tabIndex={-1} aria-label={props.label} className="@container divide-y border-y outline-none">
           {props.bookings.map((booking) => (
             <BookingRow
               key={booking.id}
@@ -227,41 +225,15 @@ export function BookingList(props: {
 
       <BookingDialog draft={draft} onClose={() => setDraft(null)} />
 
-      <AlertDialog
-        open={cancelTarget !== null}
-        onOpenChange={(open) => {
-          if (!open) setCancelTarget(null);
+      <EndBookingDialog
+        booking={cancelTarget}
+        onClose={() => setCancelTarget(null)}
+        onConfirm={() => {
+          confirmedRef.current = true;
         }}
-      >
-        <AlertDialogContent
-          // The row goes away once cancelled, so land on the list instead.
-          finalFocus={() => (confirmedRef.current ? (listRef.current ?? true) : true)}
-        >
-          <AlertDialogHeader>
-            <AlertDialogTitle>Cancel this booking?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {cancelTarget
-                ? `${cancelItem?.name ?? "Removed item"}, ${formatRange(cancelTarget.start, cancelTarget.end)}${
-                    cancelOwner && cancelOwner.id !== currentUser.id ? `, booked by ${cancelOwner.name}` : ""
-                  }. It will be free for others to book.`
-                : "It will be free for others to book."}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep booking</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => {
-                confirmedRef.current = true;
-                if (cancelTarget) apply(cancelBooking(cancelTarget.id, currentUser.id), "Booking cancelled");
-                setCancelTarget(null);
-              }}
-            >
-              Cancel booking
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        // The row may go away, so land on the list instead.
+        finalFocus={() => (confirmedRef.current ? (listRef.current ?? true) : true)}
+      />
     </>
   );
 }

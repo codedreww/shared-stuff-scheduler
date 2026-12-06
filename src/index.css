@@ -4,6 +4,8 @@
 @import "@fontsource-variable/geist";
 
 @custom-variant dark (&:is(.dark *));
+/* While the person is tabbing around; see lib/input-modality.ts. */
+@custom-variant keyboard (&:is([data-input="keyboard"] *));
 
 @theme inline {
     --font-heading: var(--font-sans);
@@ -82,7 +84,7 @@
 :root {
     /* Neutral greys with no tint: the colour comes from the periwinkle accent
        and the status hues below, never from the surfaces. */
-    --background: oklch(0.985 0 0);
+    --background: oklch(1 0 0);
     --foreground: oklch(0.17 0 0);
     --card: oklch(1 0 0);
     --card-foreground: oklch(0.17 0 0);
@@ -98,7 +100,7 @@
     --accent: oklch(0.955 0 0);
     --accent-foreground: oklch(0.22 0 0);
     --destructive: oklch(0.53 0.2 27);
-    --border: oklch(0.915 0 0);
+    --border: oklch(0.935 0 0);
     --input: oklch(0.88 0 0);
     --ring: #4458d6;
     --chart-1: #4458d6;
@@ -113,7 +115,7 @@
     --sidebar-primary-foreground: oklch(0.985 0 0);
     --sidebar-accent: oklch(0.96 0 0);
     --sidebar-accent-foreground: oklch(0.22 0 0);
-    --sidebar-border: oklch(0.915 0 0);
+    --sidebar-border: oklch(0.935 0 0);
     --sidebar-ring: #4458d6;
 
     /* The one accent: periwinkle. Deep enough here for text on white (about
@@ -159,38 +161,39 @@
 }
 
 .dark {
-    /* Near-black page, slightly lighter cards, hairline borders. */
-    --background: oklch(0.13 0 0);
+    /* One dark surface for page, sidebar and cards; structure comes from
+       spacing and hairlines rather than stepped greys. */
+    --background: oklch(0.2 0 0);
     --foreground: oklch(0.96 0 0);
-    --card: oklch(0.18 0 0);
+    --card: oklch(0.2 0 0);
     --card-foreground: oklch(0.96 0 0);
-    --popover: oklch(0.2 0 0);
+    --popover: oklch(0.235 0 0);
     --popover-foreground: oklch(0.96 0 0);
     /* Primary actions: a white button with dark text. */
     --primary: oklch(0.97 0 0);
     --primary-foreground: oklch(0.17 0 0);
-    --secondary: oklch(0.24 0 0);
+    --secondary: oklch(0.26 0 0);
     --secondary-foreground: oklch(0.96 0 0);
-    --muted: oklch(0.23 0 0);
+    --muted: oklch(0.25 0 0);
     --muted-foreground: oklch(0.72 0 0);
-    --accent: oklch(0.25 0 0);
+    --accent: oklch(0.27 0 0);
     --accent-foreground: oklch(0.96 0 0);
     --destructive: oklch(0.7 0.19 22);
-    --border: oklch(1 0 0 / 9%);
-    --input: oklch(1 0 0 / 14%);
+    --border: oklch(1 0 0 / 6.5%);
+    --input: oklch(1 0 0 / 11%);
     --ring: #8fa0ff;
     --chart-1: #8fa0ff;
     --chart-2: oklch(0.78 0.11 255);
     --chart-3: oklch(0.78 0.12 293);
     --chart-4: oklch(0.8 0.13 60);
     --chart-5: oklch(0.79 0.13 350);
-    --sidebar: oklch(0.15 0 0);
+    --sidebar: oklch(0.2 0 0);
     --sidebar-foreground: oklch(0.96 0 0);
     --sidebar-primary: oklch(0.97 0 0);
     --sidebar-primary-foreground: oklch(0.17 0 0);
-    --sidebar-accent: oklch(0.23 0 0);
+    --sidebar-accent: oklch(0.25 0 0);
     --sidebar-accent-foreground: oklch(0.96 0 0);
-    --sidebar-border: oklch(1 0 0 / 8%);
+    --sidebar-border: oklch(1 0 0 / 6.5%);
     --sidebar-ring: #8fa0ff;
 
     --brand: #8fa0ff;

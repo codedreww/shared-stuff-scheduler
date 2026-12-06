@@ -2,6 +2,7 @@ import { useId, useRef, useState, type JSX, type ReactNode } from "react";
 import { ImagePlus, Plus } from "lucide-react";
 
 import { CategoryIcon } from "@/components/CategoryIcon";
+import { StatusDot } from "@/components/StatusDot";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -23,16 +24,20 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useApp } from "@/lib/app-context";
-import type { CategoryColor, CategoryIcon as CategoryIconName, Item } from "@/lib/booking";
+import { bookingPhase } from "@/lib/booking";
+import type { CategoryColor, CategoryIcon as CategoryIconName, Item, ItemStatus } from "@/lib/booking";
 import {
   CATEGORY_ICONS,
   fieldForItemError,
   isCategoryNameError,
+  outOfServiceImpact,
   suggestCode,
   type ItemField,
 } from "@/lib/catalogue";
 import { CATEGORY_COLORS, solidColorClasses } from "@/lib/colors";
+import { formatSlot } from "@/lib/format";
 import { resizePhoto } from "@/lib/photo-resize";
+import { useNow } from "@/lib/use-now";
 import { addCategory, addItem, updateItem } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
@@ -68,6 +73,11 @@ export function ItemDialog(props: { target: ItemDialogTarget | null; onClose(): 
 
 const NEW_CATEGORY = "__new__";
 
+const STATUS_OPTIONS: { value: ItemStatus; label: string }[] = [
+  { value: "active", label: "In service" },
+  { value: "out_of_service", label: "Out of service" },
+];
+
 const ICON_LABELS: Record<CategoryIconName, string> = {
   car: "Car",
   projector: "Projector",
@@ -98,6 +108,7 @@ function ItemForm(props: { target: ItemDialogTarget; onDone(): void }) {
     description: `${baseId}-description`,
     location: `${baseId}-location`,
     photo: `${baseId}-photo`,
+    status: `${baseId}-status`,
   };
 
   const existing: Item | undefined = target.itemId
@@ -126,6 +137,21 @@ function ItemForm(props: { target: ItemDialogTarget; onDone(): void }) {
   const [description, setDescription] = useState(existing?.description ?? "");
   const [location, setLocation] = useState(existing?.location ?? "");
   const [photo, setPhoto] = useState<string | undefined>(existing?.photo);
+  const [status, setStatus] = useState<ItemStatus>(existing?.status ?? "active");
+  const now = useNow();
+
+  // An item that is out with someone can't go out of service until it is back.
+  const live = existing ? state.bookings.filter((b) => b.itemId === existing.id) : [];
+  const outBooking = live.find((b) => bookingPhase(b, now) === "active");
+  const lockedOut = existing?.status === "active" && outBooking !== undefined;
+  let statusHint: string | undefined;
+  if (lockedOut) {
+    const who = state.users.find((u) => u.id === outBooking.userId)?.name ?? "someone";
+    statusHint = `Out with ${who} until ${formatSlot(outBooking.end)}. It can go out of service once it's back.`;
+  } else if (status === "out_of_service" && existing?.status === "active") {
+    const upcoming = live.filter((b) => bookingPhase(b, now) === "upcoming").length;
+    statusHint = `Nobody can book it until it's back in service. ${outOfServiceImpact({ active: 0, upcoming })}`;
+  }
   // True while a chosen file is being resized; Save waits for it.
   const [photoBusy, setPhotoBusy] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<ItemField, string>>>({});
@@ -204,7 +230,7 @@ function ItemForm(props: { target: ItemDialogTarget; onDone(): void }) {
       photo,
     };
     const result = existing
-      ? updateItem(existing.id, input, currentUser.id)
+      ? updateItem(existing.id, { ...input, status }, currentUser.id)
       : addItem({ ...input, status: "active" }, currentUser.id);
 
     if (result.ok) {
@@ -322,15 +348,10 @@ function ItemForm(props: { target: ItemDialogTarget; onDone(): void }) {
         </div>
 
         {creatingCategory && (
-          <fieldset className="grid gap-4 rounded-lg border bg-muted/30 p-3">
-            <legend className="px-1 text-sm font-medium">New category</legend>
+          <div role="group" aria-label="New category" className="grid gap-4 rounded-lg border p-4">
 
-            <div className="flex items-start gap-3">
-              <CategoryIcon
-                category={{ id: "preview", name: newName, icon: newIcon, color: newColor }}
-                className="mt-6 size-9"
-              />
-              <Field label="Category name" htmlFor={ids.newName} error={errors.category} className="flex-1">
+            <div>
+              <Field label="New category name" htmlFor={ids.newName} error={errors.category}>
                 <Input
                   ref={newNameRef}
                   id={ids.newName}
@@ -380,7 +401,7 @@ function ItemForm(props: { target: ItemDialogTarget; onDone(): void }) {
                 </PickerOption>
               ))}
             </PickerGroup>
-          </fieldset>
+          </div>
         )}
 
         <Field label="Description" htmlFor={ids.description} optional>
@@ -403,6 +424,33 @@ function ItemForm(props: { target: ItemDialogTarget; onDone(): void }) {
             onChange={(event) => setLocation(event.target.value)}
           />
         </Field>
+
+        {editing && (
+          <Field label="Status" labelId={ids.status} hint={statusHint}>
+            <Select
+              items={STATUS_OPTIONS}
+              value={status}
+              onValueChange={(value) => {
+                if (value === "active" || value === "out_of_service") setStatus(value);
+              }}
+            >
+              <SelectTrigger
+                aria-labelledby={ids.status}
+                aria-describedby={statusHint ? `${ids.status}-hint` : undefined}
+                className="h-9 w-full data-[size=default]:h-9"
+              >
+                <StatusDot tone={status === "active" ? (lockedOut ? "out" : "free") : "off"} />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent alignItemWithTrigger={false}>
+                <SelectItem value="active">In service</SelectItem>
+                <SelectItem value="out_of_service" disabled={lockedOut}>
+                  Out of service
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+        )}
 
         <Field
           label="Photo"
@@ -518,8 +566,8 @@ function Field(props: {
 
 function PickerGroup(props: { legend: string; children: ReactNode }) {
   return (
-    <fieldset className="grid gap-1.5">
-      <legend className="mb-1.5 text-sm font-medium">{props.legend}</legend>
+    <fieldset>
+      <legend className="mb-2 text-sm font-medium">{props.legend}</legend>
       <div className="flex flex-wrap gap-2">{props.children}</div>
     </fieldset>
   );
@@ -546,7 +594,7 @@ function PickerOption(props: {
       />
       <span
         className={cn(
-          "flex items-center justify-center p-0.5 ring-2 ring-transparent ring-offset-2 ring-offset-background transition-shadow peer-checked:ring-foreground peer-focus-visible:ring-ring/60 peer-checked:peer-focus-visible:ring-ring",
+          "flex items-center justify-center outline-2 outline-offset-2 outline-transparent transition-[outline-color] peer-checked:outline-foreground peer-focus-visible:outline-ring",
           props.round ? "rounded-full" : "rounded-lg",
         )}
       >

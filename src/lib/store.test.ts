@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSeedState } from "@/data/seed";
 import { ADJOINING_REASON, findAdjoiningOwn, findConflict, toDateKey, toSlotKey } from "@/lib/booking";
 import {
+  ADMIN_CANNOT_BOOK,
+  ITEM_OUT_NOW,
   addBooking,
   addCategory,
   addItem,
@@ -15,6 +17,7 @@ import {
   isBrowseHintDismissed,
   loadState,
   resetState,
+  returnBooking,
   setSessionUserId,
   updateBooking,
   updateItem,
@@ -49,6 +52,12 @@ describe("seed data", () => {
     }
   });
 
+  it("books nothing for the admin", () => {
+    const { users, bookings } = createSeedState(new Date());
+    const admins = users.filter((u) => u.role === "admin").map((u) => u.id);
+    expect(bookings.some((b) => admins.includes(b.userId))).toBe(false);
+  });
+
   it("books nothing on the out-of-service item", () => {
     const { bookings } = createSeedState(new Date());
     expect(bookings.some((b) => b.itemId === "p-02")).toBe(false);
@@ -63,6 +72,11 @@ describe("addBooking", () => {
 
     const second = addBooking(farRequest());
     expect(second.ok).toBe(false);
+  });
+
+  it("refuses an admin, who can cancel other people's bookings", () => {
+    expect(addBooking(farRequest(ADMIN))).toMatchObject({ ok: false, reason: ADMIN_CANNOT_BOOK });
+    expect(loadState().bookings.some((b) => b.userId === ADMIN)).toBe(false);
   });
 
   it("refuses someone who no longer exists", () => {
@@ -223,6 +237,58 @@ describe("cancelBooking", () => {
   });
 });
 
+describe("returnBooking", () => {
+  /** Runs `fn` with the clock at `hour` o'clock (plus 20 minutes), `days` from today. */
+  function at(days: number, hour: number, fn: () => void) {
+    const when = addDays(new Date(), days);
+    when.setHours(hour, 20, 0, 0);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(when);
+      fn();
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+
+  it("ends a booking that is out at the current hour and frees the item", () => {
+    const added = addBooking(farRequest());
+    if (!added.ok) throw new Error("setup failed");
+    at(12, 14, () => {
+      expect(returnBooking(added.value.id, MARY).ok).toBe(true);
+      const saved = loadState().bookings.find((b) => b.id === added.value.id);
+      expect(saved).toMatchObject({ start: added.value.start, end: toSlotKey(toDateKey(new Date()), 14) });
+      // Someone else can take it for the rest of the day.
+      const next = addBooking({ ...farRequest(STEVEN), start: toSlotKey(toDateKey(new Date()), 15) });
+      expect(next.ok).toBe(true);
+    });
+  });
+
+  it("removes a booking returned in the hour it was picked up", () => {
+    const added = addBooking(farRequest());
+    if (!added.ok) throw new Error("setup failed");
+    at(12, 9, () => {
+      expect(returnBooking(added.value.id, MARY).ok).toBe(true);
+      expect(loadState().bookings.some((b) => b.id === added.value.id)).toBe(false);
+    });
+  });
+
+  it("lets an admin mark it returned, but not another employee", () => {
+    const added = addBooking(farRequest());
+    if (!added.ok) throw new Error("setup failed");
+    at(12, 14, () => {
+      expect(returnBooking(added.value.id, STEVEN).ok).toBe(false);
+      expect(returnBooking(added.value.id, ADMIN).ok).toBe(true);
+    });
+  });
+
+  it("refuses a booking that has not been picked up", () => {
+    const added = addBooking(farRequest());
+    if (!added.ok) throw new Error("setup failed");
+    expect(returnBooking(added.value.id, MARY).ok).toBe(false);
+  });
+});
+
 describe("items", () => {
   const input = {
     code: " L-01 ",
@@ -283,6 +349,18 @@ describe("items", () => {
     });
   });
 
+  it("can't go out of service while it is out with someone", () => {
+    // V-01 is out now in the seed (seed-1).
+    expect(updateItem("v-01", { status: "out_of_service" }, ADMIN)).toMatchObject({
+      ok: false,
+      reason: ITEM_OUT_NOW,
+    });
+    expect(loadState().items.find((i) => i.id === "v-01")?.status).toBe("active");
+    // Other edits still go through, and so does an item that is only booked ahead.
+    expect(updateItem("v-01", { location: "Bay 9" }, ADMIN).ok).toBe(true);
+    expect(updateItem("v-02", { status: "out_of_service" }, ADMIN).ok).toBe(true);
+  });
+
   it("deletes an item with no live bookings", () => {
     // P-02 has none.
     expect(deleteItem("p-02", ADMIN).ok).toBe(true);
@@ -310,13 +388,15 @@ describe("session", () => {
 });
 
 describe("browse hint", () => {
-  it("is remembered per person and shown again after a reset", () => {
-    expect(isBrowseHintDismissed(MARY)).toBe(false);
-    dismissBrowseHint(MARY);
-    expect(isBrowseHintDismissed(MARY)).toBe(true);
-    expect(isBrowseHintDismissed(STEVEN)).toBe(false);
+  it("stays hidden for everyone in this browser, through sign-out, until a reset", () => {
+    expect(isBrowseHintDismissed()).toBe(false);
+    setSessionUserId(MARY);
+    dismissBrowseHint();
+    setSessionUserId(null);
+    setSessionUserId(STEVEN);
+    expect(isBrowseHintDismissed()).toBe(true);
     resetState();
-    expect(isBrowseHintDismissed(MARY)).toBe(false);
+    expect(isBrowseHintDismissed()).toBe(false);
   });
 });
 

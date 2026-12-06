@@ -18,6 +18,8 @@ export type AppContextValue = {
   state: AppState;
   currentUser: User;
   isAdmin: boolean;
+  /** False for admins: they can cancel anyone's booking, so they hold none of their own. */
+  canBook: boolean;
   page: Page;
   setPage(page: Page): void;
   /** Category Browse should open filtered to; null for all. Set by openBrowse. */
@@ -131,6 +133,7 @@ export function useAppValue(options: {
       state,
       currentUser,
       isAdmin,
+      canBook: !isAdmin,
       page,
       setPage,
       browseCategoryId,

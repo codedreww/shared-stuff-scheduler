@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { softColorClasses } from "@/lib/colors";
+import { textColorClasses } from "@/lib/colors";
 import type { Category, CategoryIcon as CategoryIconName } from "@/lib/booking";
 
 const ICONS: Record<CategoryIconName, LucideIcon> = {
@@ -25,7 +25,8 @@ const ICONS: Record<CategoryIconName, LucideIcon> = {
 };
 
 /**
- * The category's icon in a small rounded tile tinted with its colour.
+ * The category's icon in a small neutral tile. Only the icon carries the
+ * category's colour, so a page of them stays quiet.
  * Decorative: always show the category or item name next to it. Size the
  * tile with className (default size-9); the icon scales with it.
  */
@@ -36,8 +37,8 @@ export function CategoryIcon(props: { category: Category; className?: string }):
     <span
       aria-hidden="true"
       className={cn(
-        "inline-flex size-9 shrink-0 items-center justify-center rounded-lg",
-        softColorClasses[category.color] ?? softColorClasses.blue,
+        "inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted",
+        textColorClasses[category.color] ?? textColorClasses.blue,
         className,
       )}
     >

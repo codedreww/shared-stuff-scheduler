@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/select";
 import { useApp } from "@/lib/app-context";
 import {
+  MAX_DAYS,
   bookingPhase,
   freeAlternatives,
   keepDuration,
@@ -46,9 +47,9 @@ import {
   validateReturnChange,
 } from "@/lib/booking";
 import type { Booking, Item } from "@/lib/booking";
-import { addBooking, cancelBooking, updateBooking } from "@/lib/store";
+import { addBooking, cancelBooking, returnBooking, updateBooking } from "@/lib/store";
 import { formatNights, formatRange, formatSlot, formatSpan } from "@/lib/format";
-import { draftRange } from "@/lib/timeline";
+import { draftRange, shiftDate } from "@/lib/timeline";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
 
@@ -109,7 +110,16 @@ type Status =
   /** The times run straight on from your own booking: offer to extend that one instead. */
   | { kind: "extend"; text: string; target: Booking; range: { start: string; end: string } };
 
-function BookingForm(props: { draft: BookingDraft; onDone(): void; onBooked?(): void }) {
+/**
+ * The form itself. BookingDialog shows it in its own dialog; the item page
+ * shows it in place of its details (`backLabel` names the way back).
+ */
+export function BookingForm(props: {
+  draft: BookingDraft;
+  onDone(): void;
+  onBooked?(): void;
+  backLabel?: string;
+}) {
   const { draft, onDone, onBooked } = props;
   const { state, currentUser, apply } = useApp();
   const now = useNow();
@@ -276,7 +286,10 @@ function BookingForm(props: { draft: BookingDraft; onDone(): void; onBooked?(): 
 
   function cancel() {
     if (!draft.bookingId) return;
-    if (apply(cancelBooking(draft.bookingId, currentUser.id), "Booking cancelled")) {
+    const done = pickedUp
+      ? apply(returnBooking(draft.bookingId, currentUser.id), `${item?.name ?? "Item"} returned`)
+      : apply(cancelBooking(draft.bookingId, currentUser.id), "Booking cancelled");
+    if (done) {
       setFrozen(status);
       onDone();
     } else {
@@ -341,6 +354,8 @@ function BookingForm(props: { draft: BookingDraft; onDone(): void; onBooked?(): 
             hour={endParts.hour}
             // Even for a booking already out, the return can only move to today or later.
             minDate={today}
+            // No further than the longest loan allows.
+            maxDate={shiftDate(startParts.date, MAX_DAYS)}
             onChange={changeEnd}
           />
         </div>
@@ -405,14 +420,17 @@ function BookingForm(props: { draft: BookingDraft; onDone(): void; onBooked?(): 
             <Button
               type="button"
               variant="ghost"
-              className="text-destructive hover:bg-destructive/10 hover:text-destructive sm:mr-auto"
+              className={cn(
+                "sm:mr-auto",
+                !pickedUp && "text-destructive hover:bg-destructive/10 hover:text-destructive",
+              )}
               onClick={() => setConfirmCancel(true)}
             >
-              Cancel booking
+              {pickedUp ? "Return now" : "Cancel booking"}
             </Button>
           )}
           <Button type="button" variant="outline" onClick={onDone}>
-            Close
+            {props.backLabel ?? "Close"}
           </Button>
           <Button ref={saveRef} type="submit">
             {status.kind === "extend" ? "Extend booking" : editing ? "Save changes" : "Book item"}
@@ -423,17 +441,19 @@ function BookingForm(props: { draft: BookingDraft; onDone(): void; onBooked?(): 
       <AlertDialog open={confirmCancel} onOpenChange={setConfirmCancel}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Cancel this booking?</AlertDialogTitle>
+            <AlertDialogTitle>{pickedUp ? "Return it now?" : "Cancel this booking?"}</AlertDialogTitle>
             <AlertDialogDescription>
-              {existing && item
-                ? `${item.name}, ${formatRange(existing.start, existing.end)}. It will be free for others to book.`
-                : "It will be free for others to book."}
+              {existing && item && pickedUp
+                ? `${item.name}, booked until ${formatSlot(existing.end)}. Your booking ends now and it's free for others to book.`
+                : existing && item
+                  ? `${item.name}, ${formatRange(existing.start, existing.end)}. It will be free for others to book.`
+                  : "It will be free for others to book."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Keep booking</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={cancel}>
-              Cancel booking
+            <AlertDialogAction variant={pickedUp ? "default" : "destructive"} onClick={cancel}>
+              {pickedUp ? "Return now" : "Cancel booking"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

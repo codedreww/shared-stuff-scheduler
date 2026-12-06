@@ -147,14 +147,15 @@ describe("today's lists", () => {
     b("starts-later", "c", "2026-12-07T15:00", "2026-12-08T09:00"),
     b("started", "e", "2026-12-07T08:00", "2026-12-09T09:00"),
     b("starts-tomorrow", "f", "2026-12-08T08:00", "2026-12-09T09:00"),
+    b("same-day", "g", "2026-12-07T16:00", "2026-12-07T18:00"),
   ];
 
   it("lists what is due back today, earliest first", () => {
-    expect(dueBackToday(bookings, NOW).map((x) => x.id)).toEqual(["back-earlier", "back-today"]);
+    expect(dueBackToday(bookings, NOW).map((x) => x.id)).toEqual(["back-earlier", "back-today", "same-day"]);
   });
 
   it("lists what starts today and has not ended", () => {
-    expect(startingToday(bookings, NOW).map((x) => x.id)).toEqual(["started", "starts-later"]);
+    expect(startingToday(bookings, NOW).map((x) => x.id)).toEqual(["started", "starts-later", "same-day"]);
   });
 });
 

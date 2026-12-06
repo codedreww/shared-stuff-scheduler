@@ -22,6 +22,8 @@ function App() {
   }, []);
 
   const signIn = useCallback((id: string) => {
+    // Each person starts on their dashboard, not where the last one left off.
+    history.replaceState(null, "", "#dashboard");
     setSessionUserId(id);
     setUserId(id);
   }, []);

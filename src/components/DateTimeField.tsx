@@ -21,13 +21,15 @@ const HOUR_ITEMS = HOURS.map((hour) => ({ value: hour, label: formatHour(hour) }
 
 /**
  * A date (calendar in a popover) and an hour (07:00 to 19:00) side by side,
- * under one label. Days before `minDate` cannot be picked.
+ * under one label. Days before `minDate` or after `maxDate` cannot be picked.
  */
 export function DateTimeField(props: {
   label: string;
   date: string;
   hour: number;
   minDate: string;
+  /** The last day that can be picked, if there is one. */
+  maxDate?: string;
   invalid?: boolean;
   /** Shows the value but stops it being changed, e.g. a pick-up that has passed. */
   disabled?: boolean;
@@ -35,7 +37,7 @@ export function DateTimeField(props: {
   hint?: string;
   onChange(date: string, hour: number): void;
 }) {
-  const { label, date, hour, minDate, invalid, disabled, hint, onChange } = props;
+  const { label, date, hour, minDate, maxDate, invalid, disabled, hint, onChange } = props;
   const hintId = useId();
   const [calendarOpen, setCalendarOpen] = useState(false);
   const calendarRef = useRef<HTMLDivElement>(null);
@@ -77,7 +79,10 @@ export function DateTimeField(props: {
               selected={selected}
               defaultMonth={selected}
               weekStartsOn={1}
-              disabled={{ before: dateKeyToDate(minDate) }}
+              disabled={[
+                { before: dateKeyToDate(minDate) },
+                ...(maxDate ? [{ after: dateKeyToDate(maxDate) }] : []),
+              ]}
               onSelect={(day) => {
                 if (!day) return;
                 onChange(toDateKey(day), hour);

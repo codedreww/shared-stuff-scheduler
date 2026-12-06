@@ -2,7 +2,6 @@ import { useId, useMemo } from "react";
 import { format } from "date-fns";
 
 import type { BookingDraft } from "@/components/BookingDialog";
-import { CategoryIcon } from "@/components/CategoryIcon";
 import { TimelineRow, WEEK_DAYS, type RowContext } from "@/components/TimelineRow";
 import { toDateKey } from "@/lib/booking";
 import type { Booking, Category, Item, User } from "@/lib/booking";
@@ -25,6 +24,7 @@ export function Timeline(props: {
   now: Date;
   currentUserId: string;
   isAdmin: boolean;
+  canBook: boolean;
   onCreate(draft: BookingDraft, returnFocus: HTMLElement | null): void;
   onBook(itemId: string, returnFocus: HTMLElement | null): void;
   onEdit(bookingId: string, returnFocus: HTMLElement | null): void;
@@ -63,6 +63,7 @@ export function Timeline(props: {
     nowPct,
     currentUserId: props.currentUserId,
     isAdmin: props.isAdmin,
+    canBook: props.canBook,
     users: userMap,
     editHintId,
     onCreate: props.onCreate,
@@ -72,7 +73,7 @@ export function Timeline(props: {
   };
 
   return (
-    <div className="overflow-x-auto rounded-xl border bg-card shadow-xs">
+    <div className="overflow-x-auto border-y">
       <span id={editHintId} hidden>
         Press Enter to edit your booking.
       </span>
@@ -84,7 +85,7 @@ export function Timeline(props: {
         <div role="row" className="col-span-2 grid grid-cols-subgrid">
           <div
             role="columnheader"
-            className="sticky left-0 z-20 flex items-end border-r bg-card px-3 pb-2 text-xs font-medium text-muted-foreground"
+            className="sticky left-0 z-40 flex items-end border-r bg-background px-1 pb-2 text-xs text-muted-foreground"
           >
             Item
           </div>
@@ -98,19 +99,17 @@ export function Timeline(props: {
                   role="columnheader"
                   aria-current={isToday ? "date" : undefined}
                   className={cn(
-                    "flex flex-col items-center gap-0.5 py-2 text-xs",
-                    i > 0 && "border-l border-border/70",
-                    day < today && "bg-muted/70 text-muted-foreground dark:bg-black/25",
-                    isToday && "bg-brand/[0.06]",
+                    "flex items-center justify-center gap-1.5 py-2.5 text-sm text-muted-foreground",
+                    i > 0 && "border-l",
                   )}
                 >
-                  <span className={cn("font-medium uppercase tracking-wide text-muted-foreground", isToday && "text-brand")}>
+                  <span className={cn(isToday && "font-medium text-foreground")}>
                     {format(date, "EEE")}
                   </span>
                   <span
                     className={cn(
-                      "inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-sm font-semibold tabular-nums",
-                      isToday && "bg-brand text-brand-foreground",
+                      "inline-flex h-5 min-w-5 items-center justify-center rounded-md tabular-nums",
+                      isToday && "bg-destructive px-1 font-medium text-background",
                     )}
                   >
                     {format(date, "d")}
@@ -125,7 +124,7 @@ export function Timeline(props: {
             {nowPct !== null && (
               <span
                 aria-hidden="true"
-                className="absolute bottom-0 size-2 -translate-x-1/2 translate-y-1/2 rounded-full bg-destructive"
+                className="absolute bottom-0 z-10 size-1.5 -translate-x-1/2 rounded-full bg-destructive"
                 style={{ left: `${nowPct}%` }}
               />
             )}
@@ -134,15 +133,14 @@ export function Timeline(props: {
 
         {groups.map(({ category, items }) => (
           <div key={category.id} role="rowgroup" className="col-span-2 grid grid-cols-subgrid">
-            <div role="row" className="col-span-2 grid grid-cols-subgrid border-t bg-muted/40">
+            <div role="row" className="col-span-2 grid grid-cols-subgrid border-t">
               <div
                 role="rowheader"
                 aria-colspan={2}
-                className="col-span-2 px-3 py-1.5"
+                className="col-span-2 px-1 pt-4 pb-1.5"
               >
-                <span className="sticky left-3 inline-flex items-center gap-2">
-                  <CategoryIcon category={category} className="size-6 rounded-md" />
-                  <span className="text-sm font-semibold">{category.name}</span>
+                <span className="sticky left-1 inline-flex items-center gap-2">
+                  <span className="text-xs font-medium text-muted-foreground">{category.name}</span>
                   <span className="text-xs text-muted-foreground">
                     {items.length} {items.length === 1 ? "item" : "items"}
                   </span>

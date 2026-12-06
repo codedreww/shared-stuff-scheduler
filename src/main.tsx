@@ -5,6 +5,9 @@ import { ThemeProvider } from "next-themes";
 import "./index.css";
 import App from "./App.tsx";
 import { Toaster } from "@/components/ui/sonner";
+import { trackInputModality } from "@/lib/input-modality";
+
+trackInputModality();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-/** A quiet dashed panel for a list with nothing in it, inviting the next step. */
+/** A quiet note for a list with nothing in it, inviting the next step. */
 export function EmptyState(props: {
   icon: LucideIcon;
   title: string;
@@ -16,13 +16,11 @@ export function EmptyState(props: {
   return (
     <div
       className={cn(
-        "flex flex-col items-center rounded-xl border border-dashed bg-card/50 px-6 text-center",
+        "flex flex-col items-center border-y px-6 text-center",
         props.compact ? "py-8" : "py-14",
       )}
     >
-      <span className="mb-3 inline-flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
-        <Icon className="size-5" aria-hidden="true" />
-      </span>
+      <Icon className="mb-3 size-5 text-muted-foreground" aria-hidden="true" />
       <h3 className="font-medium">{props.title}</h3>
       {props.children && (
         <p className="mt-1 max-w-sm text-sm text-pretty text-muted-foreground">{props.children}</p>

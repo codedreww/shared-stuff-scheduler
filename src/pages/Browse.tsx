@@ -1,35 +1,25 @@
-import { useCallback, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, MousePointerClick, Plus, Search, SearchX, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Plus, Search, SearchX, X } from "lucide-react";
 
 import { BookingDialog, type BookingDraft } from "@/components/BookingDialog";
-import { CategoryIcon } from "@/components/CategoryIcon";
+import { EndBookingDialog } from "@/components/EndBookingDialog";
 import { ItemCard } from "@/components/ItemCard";
 import { PageHeader } from "@/components/PageHeader";
 import { Timeline, type TimelineGroup } from "@/components/Timeline";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useApp } from "@/lib/app-context";
-import { MAX_DAYS, isItemFree, toDateKey, toSlotKey } from "@/lib/booking";
+import { MAX_DAYS, bookingPhase, isItemFree, toDateKey, toSlotKey } from "@/lib/booking";
 import type { Booking } from "@/lib/booking";
-import { cancelBooking, dismissBrowseHint, isBrowseHintDismissed } from "@/lib/store";
-import { formatRange, formatWeekRange } from "@/lib/format";
+import { dismissBrowseHint, isBrowseHintDismissed } from "@/lib/store";
+import { formatWeekRange } from "@/lib/format";
 import { draftRange, firstFreeDraft, shiftDate } from "@/lib/timeline";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
 
 /** Find an item, see its week, and book it. */
 export function Browse() {
-  const { state, currentUser, isAdmin, apply, browseCategoryId } = useApp();
+  const { state, currentUser, isAdmin, canBook, browseCategoryId } = useApp();
   const now = useNow();
   const today = toDateKey(now);
   const [query, setQuery] = useState("");
@@ -45,10 +35,10 @@ export function Browse() {
   // goes to that item's Book button instead.
   const cancelledItemId = useRef<string | null>(null);
   // A first-run tip on how to book, until dismissed or the first booking.
-  const [showHint, setShowHint] = useState(() => !isBrowseHintDismissed(currentUser.id));
+  const [showHint, setShowHint] = useState(() => !isBrowseHintDismissed());
 
   function hideHint() {
-    dismissBrowseHint(currentUser.id);
+    dismissBrowseHint();
     setShowHint(false);
   }
 
@@ -119,15 +109,18 @@ export function Browse() {
     searchRef.current?.focus();
   }
 
-  const cancelItem = cancelTarget && state.items.find((i) => i.id === cancelTarget.itemId);
-  const cancelOwner = cancelTarget && state.users.find((u) => u.id === cancelTarget.userId);
 
   return (
     <>
       <PageHeader
         title="Browse"
-        description={`See what's free and book it for up to ${MAX_DAYS} days.`}
+        description={
+          canBook
+            ? `See what's free and book it for up to ${MAX_DAYS} days.`
+            : "See what's booked and what's free across the company."
+        }
         actions={
+          canBook && (
           <Button
             size="lg"
             onClick={(event) => openDraft(newDraft(), event.currentTarget)}
@@ -135,6 +128,7 @@ export function Browse() {
             <Plus data-icon="inline-start" aria-hidden="true" />
             New booking
           </Button>
+          )
         }
       />
 
@@ -155,7 +149,8 @@ export function Browse() {
           />
         </div>
 
-        <div role="group" aria-label="Filter items" className="flex flex-wrap gap-1.5">
+        <div className="flex min-w-0 items-center gap-1.5 lg:flex-1">
+          <ChipScroller>
           <Chip pressed={categoryId === null} onClick={() => setCategoryId(null)}>
             All
           </Chip>
@@ -165,31 +160,52 @@ export function Browse() {
               pressed={categoryId === category.id}
               onClick={() => setCategoryId(categoryId === category.id ? null : category.id)}
             >
-              <CategoryIcon category={category} className="-ml-1 size-5 rounded-full" />
               {category.name}
             </Chip>
           ))}
-          <span aria-hidden="true" className="mx-1 hidden w-px self-stretch bg-border sm:block" />
+          </ChipScroller>
+          <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-border" />
           <Chip pressed={freeOnly} onClick={() => setFreeOnly(!freeOnly)}>
             Free all 7 days
           </Chip>
         </div>
       </div>
 
-      {showHint && (
-        <div
-          role="note"
-          className="mb-4 flex items-start gap-3 rounded-xl border border-brand/30 bg-brand-soft/60 py-2.5 pr-2.5 pl-4 text-sm sm:items-center"
+      <div className="mb-2 hidden items-center gap-1 md:flex">
+        <h2 aria-live="polite" className="mr-auto text-base font-medium tabular-nums">
+          {formatWeekRange(weekStart)}
+        </h2>
+        <Button variant="outline" disabled={weekOffset === 0} onClick={() => setWeekOffset(0)}>
+          Today
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Previous 7 days"
+          onClick={() => setWeekOffset((w) => w - 1)}
         >
-          <MousePointerClick aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-brand sm:mt-0" />
+          <ChevronLeft />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Next 7 days"
+          onClick={() => setWeekOffset((w) => w + 1)}
+        >
+          <ChevronRight />
+        </Button>
+      </div>
+
+      {showHint && canBook && (
+        <div role="note" className="mb-4 flex items-start gap-2 text-sm text-muted-foreground sm:items-center">
           <p className="flex-1 text-pretty">
-            <span className="font-medium">How to book: </span>
+            <span className="font-medium text-foreground">How to book: </span>
             <span className="hidden md:inline">
-              click a free day on an item's row, or drag across days for a longer loan. You can also
-              press Book next to the item.
+              click a free day on an item's row, or drag across days for a longer loan. Double-click
+              one of your bookings to change it.
             </span>
             <span className="md:hidden">
-              press Book on an item, then choose when you'll pick it up and bring it back.
+              open an item to see its bookings, then choose when you'll pick it up and bring it back.
             </span>
           </p>
           <Button
@@ -206,42 +222,6 @@ export function Browse() {
         </div>
       )}
 
-      <div className="mb-3 hidden flex-wrap items-center justify-between gap-3 md:flex">
-        <div className="flex items-center gap-2">
-          <div className="flex items-center rounded-lg border bg-card">
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Previous 7 days"
-              className="rounded-r-none"
-              onClick={() => setWeekOffset((w) => w - 1)}
-            >
-              <ChevronLeft />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Next 7 days"
-              className="rounded-l-none border-l"
-              onClick={() => setWeekOffset((w) => w + 1)}
-            >
-              <ChevronRight />
-            </Button>
-          </div>
-          <Button
-            variant="outline"
-            disabled={weekOffset === 0}
-            onClick={() => setWeekOffset(0)}
-          >
-            Today
-          </Button>
-          <h2 aria-live="polite" className="ml-1 text-base font-semibold tabular-nums">
-            {formatWeekRange(weekStart)}
-          </h2>
-        </div>
-        <Legend />
-      </div>
-
       {groups.length === 0 ? (
         <EmptyState onClear={clearFilters} canClear={filtersActive} />
       ) : (
@@ -255,25 +235,21 @@ export function Browse() {
               now={now}
               currentUserId={currentUser.id}
               isAdmin={isAdmin}
+              canBook={canBook}
               onCreate={openDraft}
               onBook={(itemId, el) => openDraft(newDraft(itemId), el)}
               onEdit={onEdit}
               onCancel={onCancel}
             />
-            <p className="mt-3 text-sm text-muted-foreground">
-              Click a free day to book it, or drag across days for a longer loan. Double-click
-              one of your bookings to change it.
-            </p>
           </div>
 
           <div className="space-y-6 md:hidden">
             {groups.map(({ category, items }) => (
               <section key={category.id} aria-label={category.name}>
-                <h2 className="mb-2.5 flex items-center gap-2 text-sm font-semibold">
-                  <CategoryIcon category={category} className="size-6 rounded-md" />
+                <h2 className="mb-2.5 text-xs font-medium text-muted-foreground">
                   {category.name}
                 </h2>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="divide-y border-y">
                   {items.map((item) => (
                     <ItemCard
                       key={item.id}
@@ -283,7 +259,7 @@ export function Browse() {
                       users={state.users}
                       now={now}
                       currentUserId={currentUser.id}
-                      onBook={(el) => openDraft(newDraft(item.id), el)}
+                      canBook={canBook}
                     />
                   ))}
                 </div>
@@ -295,53 +271,96 @@ export function Browse() {
 
       <BookingDialog draft={draft} onClose={() => setDraft(null)} onBooked={() => showHint && hideHint()} />
 
-      <AlertDialog
-        open={cancelTarget !== null}
-        onOpenChange={(open) => {
-          if (!open) setCancelTarget(null);
+      <EndBookingDialog
+        booking={cancelTarget}
+        onClose={() => setCancelTarget(null)}
+        onConfirm={(booking) => {
+          // A cancelled bar is gone, so focus goes to that item's Book button.
+          cancelledItemId.current = bookingPhase(booking, now) === "active" ? null : booking.itemId;
         }}
-      >
-        <AlertDialogContent
-          finalFocus={() => {
-            const id = cancelledItemId.current;
-            if (!id) return true;
-            return document.querySelector<HTMLElement>(`[data-book-item="${CSS.escape(id)}"]`) ?? true;
-          }}
-        >
-          <AlertDialogHeader>
-            <AlertDialogTitle>Cancel this booking?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {cancelTarget && cancelItem
-                ? `${cancelItem.name}, ${formatRange(cancelTarget.start, cancelTarget.end)}${
-                    cancelOwner && cancelOwner.id !== currentUser.id
-                      ? `, booked by ${cancelOwner.name}`
-                      : ""
-                  }. It will be free for others to book.`
-                : "It will be free for others to book."}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep booking</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => {
-                if (cancelTarget) {
-                  cancelledItemId.current = cancelTarget.itemId;
-                  apply(cancelBooking(cancelTarget.id, currentUser.id), "Booking cancelled");
-                }
-                setCancelTarget(null);
-              }}
-            >
-              Cancel booking
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        finalFocus={() => {
+          const id = cancelledItemId.current;
+          if (!id) return true;
+          return document.querySelector<HTMLElement>(`[data-book-item="${CSS.escape(id)}"]`) ?? true;
+        }}
+      />
     </>
   );
 }
 
 /** A rounded toggle button for filters. */
+/**
+ * The category chips on one line. When there are more than fit they scroll
+ * sideways: the cut-off edge fades out and an arrow steps along. The arrows
+ * are for the mouse only; tabbing to a chip scrolls it into view.
+ */
+function ChipScroller(props: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState({ left: false, right: false });
+
+  const measure = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    const left = el.scrollLeft > 1;
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+    setMore((m) => (m.left === left && m.right === right ? m : { left, right }));
+  }, []);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    for (const child of el.children) observer.observe(child);
+    return () => observer.disconnect();
+  }, [measure, props.children]);
+
+  const step = (direction: 1 | -1) => {
+    const el = ref.current;
+    el?.scrollBy({ left: direction * el.clientWidth * 0.7, behavior: "smooth" });
+  };
+  const fade = "black 2.5rem";
+  const mask = `linear-gradient(to right, ${more.left ? `transparent, ${fade}` : "black"}, ${
+    more.right ? `black calc(100% - 2.5rem), transparent` : "black"
+  })`;
+
+  return (
+    <div className="relative flex min-w-0 items-center">
+      {more.left && <ScrollArrow direction={-1} onClick={() => step(-1)} />}
+      <div
+        ref={ref}
+        role="group"
+        aria-label="Filter by category"
+        onScroll={measure}
+        className="flex min-w-0 gap-1.5 overflow-x-auto overscroll-x-contain p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        style={{ maskImage: mask, WebkitMaskImage: mask }}
+      >
+        {props.children}
+      </div>
+      {more.right && <ScrollArrow direction={1} onClick={() => step(1)} />}
+    </div>
+  );
+}
+
+function ScrollArrow(props: { direction: 1 | -1; onClick(): void }) {
+  const Icon = props.direction === 1 ? ChevronRight : ChevronLeft;
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      aria-hidden="true"
+      onClick={props.onClick}
+      className={cn(
+        "absolute z-10 hidden size-6 items-center justify-center rounded-full border bg-background text-muted-foreground shadow-sm hover:text-foreground [@media(hover:hover)]:flex",
+        props.direction === 1 ? "right-0" : "left-0",
+      )}
+    >
+      <Icon className="size-3.5" />
+    </button>
+  );
+}
+
 function Chip(props: { pressed: boolean; onClick(): void; children: React.ReactNode }) {
   return (
     <button
@@ -349,10 +368,10 @@ function Chip(props: { pressed: boolean; onClick(): void; children: React.ReactN
       aria-pressed={props.pressed}
       onClick={props.onClick}
       className={cn(
-        "inline-flex h-10 items-center gap-1.5 rounded-full md:h-8 border px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+        "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md px-2.5 whitespace-nowrap text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:h-8",
         props.pressed
-          ? "border-brand/60 bg-brand-soft text-brand"
-          : "bg-card text-muted-foreground hover:bg-muted hover:text-foreground",
+          ? "bg-muted text-foreground"
+          : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
       )}
     >
       {props.children}
@@ -360,32 +379,9 @@ function Chip(props: { pressed: boolean; onClick(): void; children: React.ReactN
   );
 }
 
-/** What the colours and lines on the timeline mean. */
-function Legend() {
-  return (
-    <ul aria-label="Legend" className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-      <li className="flex items-center gap-1.5">
-        <span aria-hidden="true" className="h-3 w-5 rounded-sm bg-brand" />
-        Your bookings
-      </li>
-      <li className="flex items-center gap-1.5">
-        <span
-          aria-hidden="true"
-          className="h-3 w-5 rounded-sm bg-[color-mix(in_oklch,var(--card),var(--foreground)_12%)] ring-1 ring-foreground/15 ring-inset"
-        />
-        Booked by others
-      </li>
-      <li className="flex items-center gap-1.5">
-        <span aria-hidden="true" className="h-3 w-0.5 bg-destructive/70" />
-        Now
-      </li>
-    </ul>
-  );
-}
-
 function EmptyState(props: { canClear: boolean; onClear(): void }) {
   return (
-    <div className="flex flex-col items-center rounded-xl border border-dashed bg-card/50 px-6 py-14 text-center">
+    <div className="flex flex-col items-center px-6 py-14 text-center">
       <span className="mb-4 inline-flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
         <SearchX className="size-5" aria-hidden="true" />
       </span>

@@ -2,7 +2,7 @@ import type { MouseEvent } from "react";
 
 import { AppLogo } from "@/components/AppLogo";
 import { UserMenu } from "@/components/UserMenu";
-import { NAV_ITEMS } from "@/components/nav-items";
+import { NAV_ITEMS, navLabel } from "@/components/nav-items";
 import { useApp } from "@/lib/app-context";
 import { cn } from "@/lib/utils";
 
@@ -45,18 +45,18 @@ export function MobileNav() {
                 }}
                 className={cn(
                   "flex min-h-14 flex-col items-center justify-center gap-1 px-1 text-[0.7rem] font-medium outline-none transition-colors focus-visible:bg-muted",
-                  active ? "text-brand" : "text-muted-foreground hover:text-foreground",
+                  active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 <span
                   className={cn(
                     "flex h-7 w-12 items-center justify-center rounded-full transition-colors",
-                    active && "bg-brand-soft",
+                    active && "bg-muted",
                   )}
                 >
                   <Icon className="size-5" strokeWidth={active ? 2.25 : 1.75} />
                 </span>
-                <span className="max-w-full truncate">{item.label}</span>
+                <span className="max-w-full truncate">{navLabel(item, isAdmin)}</span>
               </a>
             </li>
           );

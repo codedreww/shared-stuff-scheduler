@@ -1,8 +1,8 @@
-import { useId, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { format } from "date-fns";
 import { CalendarPlus, MapPin, Pencil } from "lucide-react";
 
-import { BookingDialog, type BookingDraft } from "@/components/BookingDialog";
+import { BookingForm, type BookingDraft } from "@/components/BookingDialog";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { ItemDialog, type ItemDialogTarget } from "@/components/ItemDialog";
 import { StatusDot } from "@/components/StatusDot";
@@ -18,7 +18,7 @@ import {
 import { useApp, type ItemDetail } from "@/lib/app-context";
 import { bookingPhase, toDateKey } from "@/lib/booking";
 import type { Booking, Category, Item } from "@/lib/booking";
-import { PHASE_TONES, softColorClasses } from "@/lib/colors";
+import { PHASE_TONES } from "@/lib/colors";
 import { dateKeyToDate, formatRange, formatSlot } from "@/lib/format";
 import { bookingsAhead, itemNow } from "@/lib/summary";
 import { barFor, firstFreeDraft, isDayFree, rangeDays } from "@/lib/timeline";
@@ -85,11 +85,22 @@ function ItemDetails(props: {
   bodyRef: RefObject<HTMLDivElement | null>;
   availabilityRef: RefObject<HTMLElement | null>;
 }) {
-  const { state, currentUser, isAdmin, closeItem } = useApp();
+  const { state, currentUser, isAdmin, canBook, closeItem } = useApp();
   const now = useNow();
   const ids = { availability: useId(), upcoming: useId() };
   const [draft, setDraft] = useState<BookingDraft | null>(null);
   const [editTarget, setEditTarget] = useState<ItemDialogTarget | null>(null);
+  const formRef = useRef<HTMLDivElement>(null);
+
+  // Booking swaps the details for the form in the same panel. Move focus with
+  // it, both ways, since the button that had it is gone.
+  const booking = draft !== null;
+  const wasBooking = useRef(false);
+  useEffect(() => {
+    if (booking) formRef.current?.focus();
+    else if (wasBooking.current) props.bodyRef.current?.focus();
+    wasBooking.current = booking;
+  }, [booking, props.bodyRef]);
 
   const item = state.items.find((i) => i.id === props.itemId);
   const category = item && state.categories.find((c) => c.id === item.categoryId);
@@ -125,6 +136,18 @@ function ItemDetails(props: {
   const nameOf = (b: Booking) =>
     b.userId === currentUser.id ? "You" : (state.users.find((u) => u.id === b.userId)?.name ?? "Someone");
 
+  if (draft) {
+    return (
+      <div
+        ref={formRef}
+        tabIndex={-1}
+        className="grid min-h-0 flex-1 content-start gap-5 overflow-y-auto overscroll-contain p-4 outline-none **:data-[slot=dialog-footer]:rounded-none **:data-[slot=dialog-footer]:border-b"
+      >
+        <BookingForm draft={draft} backLabel="Back" onDone={() => setDraft(null)} />
+      </div>
+    );
+  }
+
   return (
     <>
       <div
@@ -137,7 +160,7 @@ function ItemDetails(props: {
         <div className="mt-4 space-y-2 pr-8">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <DialogTitle className="text-xl font-semibold tracking-tight">{item.name}</DialogTitle>
-            <span className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+            <span className="font-mono text-xs text-muted-foreground">
               {item.code}
             </span>
           </div>
@@ -170,7 +193,7 @@ function ItemDetails(props: {
           aria-labelledby={ids.availability}
           className="mt-6 scroll-mt-4 rounded-lg outline-none"
         >
-          <h3 id={ids.availability} className="mb-2 text-sm font-semibold">
+          <h3 id={ids.availability} className="mb-2 text-sm font-medium">
             Availability, next 7 days
           </h3>
           <AvailabilityStrip itemId={item.id} today={today} now={now} />
@@ -182,15 +205,15 @@ function ItemDetails(props: {
         </section>
 
         <section aria-labelledby={ids.upcoming} className="mt-6">
-          <h3 id={ids.upcoming} className="mb-2 text-sm font-semibold">
+          <h3 id={ids.upcoming} className="mb-2 text-sm font-medium">
             Upcoming bookings
           </h3>
           {ahead.length === 0 ? (
-            <p className="rounded-lg border border-dashed px-3 py-4 text-sm text-muted-foreground">
-              Nothing booked in the next 14 days.{bookable && " It's free to book."}
+            <p className="text-sm text-muted-foreground">
+              Nothing booked in the next 14 days.{bookable && canBook && " It's free to book."}
             </p>
           ) : (
-            <ul className="divide-y rounded-lg border">
+            <ul className="divide-y border-y">
               {ahead.map((b) => {
                 const user = state.users.find((u) => u.id === b.userId);
                 const phase = bookingPhase(b, now);
@@ -224,7 +247,7 @@ function ItemDetails(props: {
             Edit item
           </Button>
         )}
-        {bookable && (
+        {bookable && canBook && (
           <Button
             className="max-sm:col-span-2 max-sm:row-start-1"
             onClick={() => {
@@ -238,7 +261,6 @@ function ItemDetails(props: {
         )}
       </DialogFooter>
 
-      <BookingDialog draft={draft} onClose={() => setDraft(null)} />
       <ItemDialog target={editTarget} onClose={() => setEditTarget(null)} />
     </>
   );
@@ -259,10 +281,7 @@ function Photo(props: { item: Item; category?: Category }) {
   return (
     <div
       aria-hidden="true"
-      className={cn(
-        "flex h-32 w-full items-center justify-center rounded-xl sm:h-40",
-        category ? softColorClasses[category.color] : "bg-muted text-muted-foreground",
-      )}
+      className="flex h-32 w-full items-center justify-center rounded-xl bg-muted text-muted-foreground sm:h-40"
     >
       {category && (
         <CategoryIcon category={category} className="size-20 rounded-2xl bg-transparent [&_svg]:size-[70%]" />
@@ -288,25 +307,24 @@ function AvailabilityStrip(props: { itemId: string; today: string; now: Date }) 
     <div>
       <div aria-hidden="true" className="grid grid-cols-7 text-center text-[0.7rem] text-muted-foreground">
         {days.map((day) => (
-          <span key={day} className={cn("pb-1", day === today && "font-semibold text-brand")}>
+          <span key={day} className={cn("pb-1", day === today && "font-medium text-foreground")}>
             {format(dateKeyToDate(day), "EEE")}{" "}
             <span className="tabular-nums">{format(dateKeyToDate(day), "d")}</span>
           </span>
         ))}
       </div>
-      <div aria-hidden="true" className="relative h-9 overflow-hidden rounded-lg border bg-card">
+      <div aria-hidden="true" className="relative h-9 overflow-hidden rounded-md border">
         {days.map((day, i) => (
           <span
             key={day}
             className={cn(
               "absolute inset-y-0",
-              i > 0 && "border-l border-border/70",
-              free[i] && "bg-status-free/[0.07]",
+              i > 0 && "border-l",
             )}
             style={{ left: `${(i * 100) / STRIP_DAYS}%`, width: `${100 / STRIP_DAYS}%` }}
           />
         ))}
-        <span className="absolute inset-y-0 left-0 bg-muted/80" style={{ width: `${nowPct}%` }} />
+        <span className="absolute inset-y-0 left-0 bg-foreground/[0.03]" style={{ width: `${nowPct}%` }} />
         {bookings.map((b) => {
           const bar = barFor(b, today, STRIP_DAYS);
           if (!bar) return null;
@@ -316,26 +334,25 @@ function AvailabilityStrip(props: { itemId: string; today: string; now: Date }) 
               key={b.id}
               className={cn(
                 "absolute inset-y-1.5 rounded-md",
-                mine
-                  ? "bg-brand"
-                  : "bg-[color-mix(in_oklch,var(--card),var(--foreground)_22%)] ring-1 ring-foreground/15 ring-inset",
+                "border-l-[3px]",
+                mine ? "border-brand bg-brand/30" : "border-foreground/35 bg-foreground/[0.09]",
                 bar.clippedEnd && "rounded-r-none",
               )}
               style={{ left: `${bar.leftPct}%`, width: `calc(${bar.widthPct}% - 2px)` }}
             />
           );
         })}
-        <span className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-destructive/70" style={{ left: `${nowPct}%` }} />
+        <span className="absolute inset-y-0 w-px -translate-x-1/2 bg-destructive/80" style={{ left: `${nowPct}%` }} />
       </div>
       <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className="h-2.5 w-4 rounded-sm bg-brand" />
+          <span aria-hidden="true" className="h-2.5 w-4 rounded-sm border-l-[3px] border-brand bg-brand/30" />
           You
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span
             aria-hidden="true"
-            className="h-2.5 w-4 rounded-sm bg-[color-mix(in_oklch,var(--card),var(--foreground)_22%)] ring-1 ring-foreground/15 ring-inset"
+            className="h-2.5 w-4 rounded-sm border-l-[3px] border-foreground/35 bg-foreground/[0.09]"
           />
           Booked by others
         </span>

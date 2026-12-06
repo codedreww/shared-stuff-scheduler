@@ -97,11 +97,14 @@ export function startingToday(bookings: Booking[], now: Date): Booking[] {
     .sort((a, b) => a.start.localeCompare(b.start));
 }
 
-/** Bookings out now that are due back later today. */
+/**
+ * Bookings due back later today: those out now, and same-day loans that
+ * have yet to be picked up.
+ */
 export function dueBackToday(bookings: Booking[], now: Date): Booking[] {
   const today = toDateKey(now);
   return bookings
-    .filter((b) => bookingPhase(b, now) === "active" && parseSlotKey(b.end).date === today)
+    .filter((b) => bookingPhase(b, now) !== "past" && parseSlotKey(b.end).date === today)
     .sort((a, b) => a.end.localeCompare(b.end));
 }
 

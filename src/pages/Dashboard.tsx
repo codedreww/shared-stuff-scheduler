@@ -2,11 +2,9 @@ import type { ReactNode } from "react";
 import {
   AlertTriangle,
   ArrowRight,
-  CalendarClock,
   CalendarPlus,
   ChevronRight,
   PackageCheck,
-  PackageOpen,
   Wrench,
 } from "lucide-react";
 
@@ -15,18 +13,18 @@ import { CategoryIcon } from "@/components/CategoryIcon";
 import { EmptyState } from "@/components/EmptyState";
 import { ItemLink, ItemName } from "@/components/ItemLink";
 import { PageHeader } from "@/components/PageHeader";
-import { StatTile } from "@/components/StatTile";
 import { StatusDot } from "@/components/StatusDot";
 import { UserAvatar } from "@/components/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { useApp } from "@/lib/app-context";
-import { parseSlotKey } from "@/lib/booking";
+import { bookingPhase, parseSlotKey } from "@/lib/booking";
 import type { Booking } from "@/lib/booking";
 import { firstName, formatHour } from "@/lib/format";
 import {
   availabilityByCategory,
   dueBackToday,
   greeting,
+  relativeSlot,
   groupByPhase,
   isWithinDay,
   itemStatusCounts,
@@ -36,7 +34,7 @@ import { statusDotClasses, type StatusTone } from "@/lib/colors";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
 
-/** What you have out, what's next, what's free; and for admins, the whole company today. */
+/** What you have out, what's next and what's free; admins see the whole company today instead. */
 export function Dashboard() {
   const { state, currentUser, isAdmin, setPage, openBrowse } = useApp();
   const now = useNow();
@@ -45,7 +43,6 @@ export function Dashboard() {
     state.bookings.filter((b) => b.userId === currentUser.id),
     now,
   );
-  const dueSoon = mine.active.filter((b) => isWithinDay(b.end, now)).length;
   const availability = availabilityByCategory(state.categories, state.items, state.bookings, now);
   const free = availability.reduce((sum, a) => sum + a.free, 0);
   const total = availability.reduce((sum, a) => sum + a.total, 0);
@@ -57,11 +54,62 @@ export function Dashboard() {
     </Button>
   );
 
+  const hasOut = mine.active.length > 0;
+  // Availability spans the page unless it shares a row with "Coming up".
+  const wide = hasOut || isAdmin;
+
+  const availabilitySection = (
+    <Section title="Availability right now" className={wide ? "mt-10" : undefined}>
+      <ul className={cn("-mx-3 grid gap-1", wide && "sm:grid-cols-2 lg:grid-cols-3")}>
+        {availability.map(({ category, free, total, outOfService }) => (
+          <li key={category.id}>
+            <button
+              type="button"
+              onClick={() => openBrowse(category.id)}
+              className="group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              <CategoryIcon category={category} className="size-9" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{category.name}</span>
+                <span className="block text-sm text-muted-foreground">
+                  {total === 0 ? "None in service" : `${free} of ${total} free`}
+                  {outOfService > 0 && total > 0 && ` · ${outOfService} out of service`}
+                </span>
+                {total > 0 && <Meter free={free} total={total} />}
+              </span>
+              <ChevronRight
+                aria-hidden="true"
+                className="size-4 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+              />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+
+  // Admins hold no bookings of their own, so they get the company view only.
+  if (isAdmin) {
+    return (
+      <>
+        <PageHeader
+          title={`${greeting(now)}, ${firstName(currentUser.name)}`}
+          actions={
+            <Button size="lg" onClick={() => setPage("bookings")}>
+              See all bookings
+            </Button>
+          }
+        />
+        <CompanyToday />
+        {availabilitySection}
+      </>
+    );
+  }
+
   return (
     <>
       <PageHeader
         title={`${greeting(now)}, ${firstName(currentUser.name)}`}
-        description="What you have out, what's coming up, and what's free to book right now."
         actions={
           <Button size="lg" onClick={() => setPage("browse")}>
             <CalendarPlus data-icon="inline-start" aria-hidden="true" />
@@ -70,32 +118,15 @@ export function Dashboard() {
         }
       />
 
-      <section aria-label="Summary" className="grid grid-cols-3 gap-2 sm:gap-3">
-        <StatTile
-          label="Out with you now"
-          value={mine.active.length}
-          icon={PackageOpen}
-          tone="out"
-          hint={dueSoon > 0 ? `${dueSoon} due back within a day` : undefined}
-          hintTone="due"
-        />
-        <StatTile label="Coming up" value={mine.upcoming.length} icon={CalendarClock} tone="upcoming" />
-        <StatTile label="Items free right now" value={`${free} of ${total}`} icon={PackageCheck} tone="free" />
-      </section>
+      <Summary active={mine.active} upcoming={mine.upcoming} free={free} total={total} />
 
-      <div className="mt-10 grid gap-10 lg:grid-cols-2 lg:gap-8">
-        <Section title="Out with you now">
-          <BookingList
-            label="Out with you now"
-            bookings={mine.active}
-            hidePhase
-            empty={
-              <EmptyState icon={PackageOpen} title="Nothing out with you" compact>
-                When you pick something up, it shows here with when it's due back.
-              </EmptyState>
-            }
-          />
-        </Section>
+      <div className="mt-8 grid gap-10 lg:grid-cols-2 lg:gap-8">
+        {/* Only when something is out; otherwise the sentence above says so. */}
+        {hasOut && (
+          <Section title="Out with you now">
+            <BookingList label="Out with you now" bookings={mine.active} hidePhase />
+          </Section>
+        )}
 
         <Section
           title="Coming up"
@@ -119,38 +150,67 @@ export function Dashboard() {
             }
           />
         </Section>
+
+        {!hasOut && availabilitySection}
       </div>
 
-      <Section title="Availability right now" className="mt-10">
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {availability.map(({ category, free, total, outOfService }) => (
-            <li key={category.id}>
-              <button
-                type="button"
-                onClick={() => openBrowse(category.id)}
-                className="group flex w-full items-center gap-3 rounded-xl border bg-card p-4 text-left shadow-xs transition-colors outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50"
-              >
-                <CategoryIcon category={category} className="size-10" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{category.name}</span>
-                  <span className="block text-sm text-muted-foreground">
-                    {total === 0 ? "None in service" : `${free} of ${total} free`}
-                    {outOfService > 0 && total > 0 && ` · ${outOfService} out of service`}
-                  </span>
-                  {total > 0 && <Meter free={free} total={total} />}
-                </span>
-                <ChevronRight
-                  aria-hidden="true"
-                  className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
-                />
-              </button>
-            </li>
-          ))}
-        </ul>
-      </Section>
-
-      {isAdmin && <CompanyToday />}
+      {hasOut && availabilitySection}
     </>
+  );
+}
+
+/**
+ * The state of your loans in one plain sentence: what's out, what's next and
+ * how much is free. It replaces a row of counts that repeated the lists below.
+ */
+function Summary(props: { active: Booking[]; upcoming: Booking[]; free: number; total: number }) {
+  const { state } = useApp();
+  const now = useNow();
+  const { active, upcoming, free, total } = props;
+  const nameOf = (b: Booking) => {
+    const item = state.items.find((i) => i.id === b.itemId);
+    return item ? `the ${item.name}` : "a removed item";
+  };
+  const strong = "font-medium text-foreground";
+  const firstOut = active[0];
+  const next = upcoming[0];
+  const urgent = firstOut !== undefined && isWithinDay(firstOut.end, now);
+
+  return (
+    <p aria-label="Summary" className="max-w-3xl border-y py-4 text-base leading-relaxed text-pretty text-muted-foreground">
+      {active.length === 0 ? (
+        <>
+          You have <span className={strong}>nothing out</span> right now.
+        </>
+      ) : (
+        <>
+          You have{" "}
+          <span className={strong}>{active.length === 1 ? `${nameOf(firstOut)} out` : `${active.length} items out`}</span>
+          {active.length === 1 ? ", due back " : "; the first is due back "}
+          <span className={urgent ? "font-medium text-status-due-text" : strong}>{relativeSlot(firstOut.end, now)}</span>.
+        </>
+      )}{" "}
+      {upcoming.length === 0 ? (
+        <>Nothing is booked ahead.</>
+      ) : (
+        <>
+          Next up is{" "}
+          <span className={strong}>
+            {nameOf(next)}, {relativeSlot(next.start, now)}
+          </span>
+          {upcoming.length === 2 && ", and one more booking after that"}
+          {upcoming.length > 2 && `, and ${upcoming.length - 1} more bookings after that`}.
+        </>
+      )}{" "}
+      {total > 0 && (
+        <>
+          <span className={strong}>
+            {free} of {total} items
+          </span>{" "}
+          {free === 1 && total === 1 ? "is" : "are"} free to book.
+        </>
+      )}
+    </p>
   );
 }
 
@@ -164,15 +224,17 @@ function CompanyToday() {
   const starting = startingToday(state.bookings, now);
   const counts = itemStatusCounts(state.items, state.bookings, now);
   const offline = counts.offline;
+  // Bookings still to come on items that are out of service: someone needs telling.
+  const offlineIds = new Set(state.items.filter((i) => i.status !== "active").map((i) => i.id));
+  const affected = state.bookings.filter(
+    (b) => offlineIds.has(b.itemId) && bookingPhase(b, now) !== "past",
+  ).length;
 
   return (
-    <section aria-labelledby="company-heading" className="mt-12 border-t pt-8">
-      <div className="mb-6 space-y-1">
-        <p className="text-xs font-semibold tracking-wide text-brand uppercase">Admin</p>
-        <h2 id="company-heading" className="text-xl font-semibold tracking-tight">
-          Across the company
-        </h2>
-      </div>
+    <section aria-labelledby="company-heading">
+      <h2 id="company-heading" className="mb-4 text-sm font-medium">
+        Across the company
+      </h2>
 
       <StatusBreakdown counts={counts} />
 
@@ -198,18 +260,14 @@ function CompanyToday() {
 
           <div
             className={cn(
-              "flex items-center gap-3 rounded-xl border p-4",
-              offline > 0 ? "border-status-off/30 bg-status-off-soft" : "bg-card",
+              "flex items-center gap-2.5 border-t pt-4",
             )}
           >
             <span
               aria-hidden="true"
-              className={cn(
-                "inline-flex size-10 shrink-0 items-center justify-center rounded-lg",
-                offline > 0 ? "bg-card text-status-off-text" : "bg-muted text-muted-foreground",
-              )}
+              className={cn("shrink-0", offline > 0 ? "text-status-off-text" : "text-muted-foreground")}
             >
-              {offline > 0 ? <AlertTriangle className="size-5" /> : <Wrench className="size-5" />}
+              {offline > 0 ? <AlertTriangle className="size-4" /> : <Wrench className="size-4" />}
             </span>
             <p className="min-w-0 flex-1 text-sm">
               <span className="font-medium">
@@ -219,6 +277,11 @@ function CompanyToday() {
                     ? "1 item out of service"
                     : `${offline} items out of service`}
               </span>
+              {affected > 0 && (
+                <span className="block text-status-off-text">
+                  {affected === 1 ? "1 booking is affected" : `${affected} bookings are affected`}
+                </span>
+              )}
             </p>
             <Button variant="outline" size="sm" onClick={() => setPage("items")}>
               Manage items
@@ -235,19 +298,17 @@ function TodayList(props: { bookings: Booking[]; kind: "pick-up" | "return"; emp
   const { state } = useApp();
   if (props.bookings.length === 0) {
     return (
-      <p className="rounded-xl border border-dashed px-4 py-5 text-sm text-muted-foreground">
-        {props.empty}
-      </p>
+      <p className="text-sm text-muted-foreground">{props.empty}</p>
     );
   }
   return (
-    <ul className="divide-y rounded-xl border bg-card shadow-xs">
+    <ul className="divide-y border-y">
       {props.bookings.map((b) => {
         const item = state.items.find((i) => i.id === b.itemId);
         const user = state.users.find((u) => u.id === b.userId);
         const hour = parseSlotKey(props.kind === "return" ? b.end : b.start).hour;
         return (
-          <li key={b.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+          <li key={b.id} className="flex items-center gap-3 py-2.5 text-sm">
             {user && <UserAvatar user={user} size="sm" />}
             <span className="min-w-0 flex-1">
               <span className="block truncate font-medium">{user?.name ?? "Someone"}</span>
@@ -277,7 +338,7 @@ function Section(props: { title: string; action?: ReactNode; className?: string;
   return (
     <section className={props.className}>
       <div className="mb-3 flex min-h-7 items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold">{props.title}</h2>
+        <h2 className="text-sm font-medium">{props.title}</h2>
         {props.action}
       </div>
       {props.children}
@@ -285,16 +346,18 @@ function Section(props: { title: string; action?: ReactNode; className?: string;
   );
 }
 
-/** One small bar per in-service item: green when free, amber when out. */
+/**
+ * The share of in-service items that are free (green) and out (amber), as
+ * one bar of a fixed length, so it reads the same for 3 items or 300.
+ */
 function Meter(props: { free: number; total: number }) {
+  const out = props.total - props.free;
   return (
-    <span aria-hidden="true" className="mt-2 flex gap-1">
-      {Array.from({ length: props.total }, (_, i) => (
-        <span
-          key={i}
-          className={cn("h-1.5 flex-1 rounded-full", i < props.free ? "bg-status-free" : "bg-status-out")}
-        />
-      ))}
+    <span aria-hidden="true" className="mt-1.5 flex h-1 max-w-40 gap-0.5">
+      {props.free > 0 && (
+        <span className="min-w-1 basis-0 rounded-full bg-status-free" style={{ flexGrow: props.free }} />
+      )}
+      {out > 0 && <span className="min-w-1 basis-0 rounded-full bg-status-out" style={{ flexGrow: out }} />}
     </span>
   );
 }
@@ -312,12 +375,12 @@ function StatusBreakdown(props: { counts: { free: number; out: number; offline: 
     { tone: "off", label: "Out of service", count: offline },
   ];
   return (
-    <section aria-labelledby="by-status-heading" className="rounded-xl border bg-card p-4 shadow-xs sm:p-5">
-      <h3 id="by-status-heading" className="text-sm font-semibold">
+    <section aria-labelledby="by-status-heading">
+      <h3 id="by-status-heading" className="text-sm font-medium">
         Items by status
       </h3>
       {total > 0 && (
-        <div aria-hidden="true" className="mt-3 flex h-2 gap-0.5 overflow-hidden rounded-full">
+        <div aria-hidden="true" className="mt-3 flex h-1.5 gap-0.5 overflow-hidden rounded-full">
           {parts
             .filter((p) => p.count > 0)
             .map((p) => (

@@ -14,7 +14,16 @@ export const softColorClasses: Record<CategoryColor, string> = {
   green: "bg-cat-green-soft text-cat-green",
 };
 
-/** Solid fill, for small markers such as row stripes and dots. */
+/** The category hue as a foreground only, for an icon on a neutral tile. */
+export const textColorClasses: Record<CategoryColor, string> = {
+  blue: "text-cat-blue",
+  violet: "text-cat-violet",
+  orange: "text-cat-orange",
+  pink: "text-cat-pink",
+  green: "text-cat-green",
+};
+
+/** Solid fill, for small markers such as dots and colour swatches. */
 export const solidColorClasses: Record<CategoryColor, string> = {
   blue: "bg-cat-blue",
   violet: "bg-cat-violet",

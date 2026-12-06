@@ -19,9 +19,6 @@ import { useApp } from "@/lib/app-context";
 import type { BookingPhase } from "@/lib/booking";
 import { filterBookings, groupByPhase } from "@/lib/summary";
 import { useNow } from "@/lib/use-now";
-import { cn } from "@/lib/utils";
-
-type Scope = "mine" | "everyone";
 
 const TABS: { phase: BookingPhase; label: string }[] = [
   { phase: "active", label: "Active" },
@@ -31,15 +28,14 @@ const TABS: { phase: BookingPhase; label: string }[] = [
 
 const ALL = "all";
 
-/** Your loans by phase; admins can also see everyone's. */
+/** Your loans by phase. Admins hold none, so they see everyone's. */
 export function MyBookings() {
   const { state, currentUser, isAdmin, setPage } = useApp();
   const now = useNow();
 
-  const [scope, setScope] = useState<Scope>("mine");
   const [categoryId, setCategoryId] = useState<string>(ALL);
   const [query, setQuery] = useState("");
-  const everyone = isAdmin && scope === "everyone";
+  const everyone = isAdmin;
   const filtersActive = everyone && (categoryId !== ALL || query.trim() !== "");
 
   const shown = everyone
@@ -54,11 +50,11 @@ export function MyBookings() {
 
   // Open on the first tab with something in it.
   const [tab, setTab] = useState<BookingPhase>(() => {
-    const mine = groupByPhase(
-      state.bookings.filter((b) => b.userId === currentUser.id),
+    const first = groupByPhase(
+      everyone ? state.bookings : state.bookings.filter((b) => b.userId === currentUser.id),
       now,
     );
-    return mine.active.length === 0 && mine.upcoming.length > 0 ? "upcoming" : "active";
+    return first.active.length === 0 && first.upcoming.length > 0 ? "upcoming" : "active";
   });
 
   const browse = (
@@ -130,10 +126,9 @@ export function MyBookings() {
         title={everyone ? "All bookings" : "My bookings"}
         description={
           everyone
-            ? "Every booking across the company. You can cancel any that hasn't ended."
+            ? "Every booking across the company. Cancel one that hasn't started, or mark one that's out as returned."
             : "Your loans that are out now, coming up, or already returned."
         }
-        actions={isAdmin && <ScopeSwitch value={scope} onChange={setScope} />}
       />
 
       {everyone && (
@@ -181,10 +176,7 @@ export function MyBookings() {
             <TabsTrigger key={phase} value={phase} className="px-3">
               {label}
               <span
-                className={cn(
-                  "min-w-5 rounded-full px-1.5 text-xs tabular-nums",
-                  groups[phase].length > 0 ? "bg-brand-soft text-brand" : "bg-muted text-muted-foreground",
-                )}
+                className="text-xs text-muted-foreground tabular-nums"
               >
                 {groups[phase].length}
               </span>
@@ -205,33 +197,5 @@ export function MyBookings() {
         ))}
       </Tabs>
     </>
-  );
-}
-
-/** Mine / Everyone, as two pressed-or-not buttons joined together. */
-function ScopeSwitch(props: { value: Scope; onChange(value: Scope): void }) {
-  const options: { value: Scope; label: string }[] = [
-    { value: "mine", label: "Mine" },
-    { value: "everyone", label: "Everyone" },
-  ];
-  return (
-    <div role="group" aria-label="Whose bookings" className="inline-flex rounded-lg bg-muted p-[3px]">
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          aria-pressed={props.value === option.value}
-          onClick={() => props.onChange(option.value)}
-          className={cn(
-            "h-10 rounded-md px-4 text-sm font-medium md:h-8 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-            props.value === option.value
-              ? "bg-background text-foreground shadow-sm dark:bg-input/30"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
   );
 }

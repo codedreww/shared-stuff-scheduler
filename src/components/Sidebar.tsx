@@ -2,7 +2,7 @@ import type { MouseEvent } from "react";
 
 import { AppLogo } from "@/components/AppLogo";
 import { UserMenu } from "@/components/UserMenu";
-import { NAV_ITEMS, type NavItem } from "@/components/nav-items";
+import { NAV_ITEMS, navLabel, type NavItem } from "@/components/nav-items";
 import { useApp } from "@/lib/app-context";
 import { cn } from "@/lib/utils";
 
@@ -31,7 +31,7 @@ export function Sidebar() {
           <div>
             <p
               id="nav-admin"
-              className="px-3 pb-1.5 text-[0.7rem] font-semibold tracking-wider text-muted-foreground uppercase"
+              className="px-2.5 pb-1.5 text-xs font-medium text-muted-foreground"
             >
               Admin
             </p>
@@ -54,7 +54,7 @@ export function Sidebar() {
 }
 
 function SidebarLink({ item }: { item: NavItem }) {
-  const { page, setPage } = useApp();
+  const { page, setPage, isAdmin } = useApp();
   const active = page === item.page;
   const Icon = item.icon;
 
@@ -69,25 +69,19 @@ function SidebarLink({ item }: { item: NavItem }) {
         setPage(item.page);
       }}
       className={cn(
-        "group relative flex h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
+        "group relative flex h-8 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
         active
-          ? "bg-brand-soft text-brand"
-          : "text-muted-foreground hover:bg-muted hover:text-foreground",
+          ? "bg-muted text-foreground"
+          : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
       )}
     >
-      {active && (
-        <span
-          aria-hidden="true"
-          className="absolute inset-y-2 -left-3 w-1 rounded-r-full bg-brand"
-        />
-      )}
       <Icon
         className={cn(
           "size-4.5 shrink-0",
-          active ? "text-brand" : "text-muted-foreground group-hover:text-foreground",
+          active ? "text-foreground" : "text-muted-foreground group-hover:text-foreground",
         )}
       />
-      {item.label}
+      {navLabel(item, isAdmin)}
     </a>
   );
 }

@@ -13,7 +13,6 @@ import {
   X,
 } from "lucide-react";
 
-import { CategoryIcon } from "@/components/CategoryIcon";
 import { EmptyState } from "@/components/EmptyState";
 import { ItemDialog, type ItemDialogTarget } from "@/components/ItemDialog";
 import { ItemLink, ItemName, ItemThumb } from "@/components/ItemLink";
@@ -43,7 +42,7 @@ import { bookingPhase } from "@/lib/booking";
 import type { Category, Item } from "@/lib/booking";
 import { groupItems, outOfServiceImpact } from "@/lib/catalogue";
 import { deleteItem, updateItem } from "@/lib/store";
-import { liveBookingCount } from "@/lib/summary";
+import { itemNow, liveBookingCount } from "@/lib/summary";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
 
@@ -77,6 +76,8 @@ export function ManageItems() {
     return { active, upcoming };
   };
   const live = (item: Item) => liveBookingCount(item.id, state.bookings, now);
+  /** True while the item is out with someone. */
+  const out = (item: Item) => itemNow(item, state.bookings, now).kind === "out";
 
   const actions: RowActions = {
     edit: (item) => setDialog({ itemId: item.id }),
@@ -180,9 +181,8 @@ export function ManageItems() {
         <div className="space-y-8">
           {groups.map(({ category, items }) => (
             <section key={category.id} aria-labelledby={`category-${category.id}`}>
-              <div className="mb-3 flex items-center justify-between gap-3">
-                <h2 id={`category-${category.id}`} className="flex items-center gap-2 text-sm font-semibold">
-                  <CategoryIcon category={category} className="size-7 rounded-md" />
+              <div className="mb-1 flex items-center justify-between gap-3">
+                <h2 id={`category-${category.id}`} className="flex items-center gap-2 text-sm font-medium">
                   {category.name}
                   <span className="font-normal text-muted-foreground">{items.length}</span>
                 </h2>
@@ -198,15 +198,15 @@ export function ManageItems() {
               </div>
 
               {items.length === 0 ? (
-                <p className="rounded-xl border border-dashed px-4 py-5 text-sm text-muted-foreground">
+                <p className="border-y py-4 text-sm text-muted-foreground">
                   No items in {category.name} yet.
                 </p>
               ) : (
                 <>
-                  <ItemTable items={items} category={category} live={live} actions={actions} />
-                  <ul className="grid gap-3 sm:grid-cols-2 md:hidden">
+                  <ItemTable items={items} category={category} live={live} out={out} actions={actions} />
+                  <ul className="divide-y border-y md:hidden">
                     {items.map((item) => (
-                      <ItemCardRow key={item.id} item={item} category={category} live={live(item)} actions={actions} />
+                      <ItemCardRow key={item.id} item={item} category={category} live={live(item)} out={out(item)} actions={actions} />
                     ))}
                   </ul>
                 </>
@@ -235,7 +235,7 @@ export function ManageItems() {
                   {blocked === 1
                     ? "It still has a booking that is out now or coming up."
                     : `It still has ${blocked} bookings that are out now or coming up.`}{" "}
-                  Cancel them under My bookings (Everyone) first, or keep it out of service so nobody
+                  Cancel them under All bookings first, or keep it out of service so nobody
                   can book it.
                 </AlertDialogDescription>
               </AlertDialogHeader>
@@ -281,20 +281,26 @@ type RowActions = {
 };
 
 /** md and up: one table per category. */
-function ItemTable(props: { items: Item[]; category: Category; live(item: Item): number; actions: RowActions }) {
+function ItemTable(props: {
+  items: Item[];
+  category: Category;
+  live(item: Item): number;
+  out(item: Item): boolean;
+  actions: RowActions;
+}) {
   return (
-    <div className="hidden overflow-hidden rounded-xl border bg-card shadow-xs md:block">
+    <div className="hidden border-y md:block">
       <table className="w-full table-fixed text-sm">
-        <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
+        <thead className="border-b text-left text-xs text-muted-foreground">
           <tr>
-            <th scope="col" className="w-20 px-4 py-2.5 font-medium">Code</th>
-            <th scope="col" className="px-4 py-2.5 font-medium">Name</th>
-            <th scope="col" className="w-1/4 px-4 py-2.5 font-medium">Location</th>
-            <th scope="col" className="w-36 px-4 py-2.5 font-medium">Status</th>
-            <th scope="col" className="w-24 px-4 py-2.5 text-right font-medium" title="Bookings out now or coming up">
+            <th scope="col" className="w-20 py-2 pr-4 font-normal">Code</th>
+            <th scope="col" className="px-4 py-2 font-normal">Name</th>
+            <th scope="col" className="w-1/4 px-4 py-2 font-normal">Location</th>
+            <th scope="col" className="w-36 px-4 py-2 font-normal">Status</th>
+            <th scope="col" className="w-24 px-4 py-2 text-right font-normal" title="Bookings out now or coming up">
               Bookings<span className="sr-only"> out now or coming up</span>
             </th>
-            <th scope="col" className="w-32 px-4 py-2.5">
+            <th scope="col" className="w-28 py-2 pl-4">
               <span className="sr-only">Actions</span>
             </th>
           </tr>
@@ -303,8 +309,8 @@ function ItemTable(props: { items: Item[]; category: Category; live(item: Item):
           {props.items.map((item) => {
             const live = props.live(item);
             return (
-              <tr key={item.id} className={cn(item.status !== "active" && "bg-muted/30")}>
-                <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{item.code}</td>
+              <tr key={item.id} className="group/row">
+                <td className="py-3 pr-4 font-mono text-xs text-muted-foreground">{item.code}</td>
                 <td className="px-4 py-2.5">
                   <ItemLink item={item} className="flex w-full items-center gap-3">
                     <ItemThumb item={item} category={props.category} className="size-9" />
@@ -324,13 +330,13 @@ function ItemTable(props: { items: Item[]; category: Category; live(item: Item):
                   {item.location || "—"}
                 </td>
                 <td className="px-4 py-3">
-                  <ServiceBadge item={item} />
+                  <ServiceBadge item={item} out={props.out(item)} />
                 </td>
                 <td className="px-4 py-3 text-right tabular-nums">
                   {live > 0 ? live : <span className="text-muted-foreground">None</span>}
                 </td>
-                <td className="px-4 py-2">
-                  <RowButtons item={item} actions={props.actions} />
+                <td className="py-2 pl-4">
+                  <RowButtons item={item} out={props.out(item)} actions={props.actions} />
                 </td>
               </tr>
             );
@@ -342,13 +348,12 @@ function ItemTable(props: { items: Item[]; category: Category; live(item: Item):
 }
 
 /** Below md: one card per item. */
-function ItemCardRow(props: { item: Item; category: Category; live: number; actions: RowActions }) {
+function ItemCardRow(props: { item: Item; category: Category; live: number; out: boolean; actions: RowActions }) {
   const { item, live } = props;
   return (
     <li
       className={cn(
-        "flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs",
-        item.status !== "active" && "bg-muted/30",
+        "flex flex-col gap-3 py-4",
       )}
     >
       <div className="flex items-start justify-between gap-2">
@@ -364,13 +369,13 @@ function ItemCardRow(props: { item: Item; category: Category; live: number; acti
             )}
           </span>
         </ItemLink>
-        <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+        <span className="shrink-0 font-mono text-xs text-muted-foreground">
           {item.code}
         </span>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-col items-start gap-1 text-sm">
-          <ServiceBadge item={item} />
+          <ServiceBadge item={item} out={props.out} />
           <span className="text-muted-foreground">
             {live === 0
               ? "Nothing booked"
@@ -379,32 +384,40 @@ function ItemCardRow(props: { item: Item; category: Category; live: number; acti
                 : `${live} bookings out now or coming up`}
           </span>
         </div>
-        <RowButtons item={item} actions={props.actions} />
+        <RowButtons item={item} out={props.out} actions={props.actions} />
       </div>
     </li>
   );
 }
 
-function ServiceBadge(props: { item: Item }) {
+/** Out of service, out with someone right now, or in service and free. */
+function ServiceBadge(props: { item: Item; out: boolean }) {
   if (props.item.status === "active") {
-    return <StatusBadge tone="free">In service</StatusBadge>;
+    return props.out ? (
+      <StatusBadge tone="out">Out now</StatusBadge>
+    ) : (
+      <StatusBadge tone="free">In service</StatusBadge>
+    );
   }
   return (
-    <StatusBadge tone="off" className="border-status-off/40 bg-status-off-soft text-status-off-text">
+    <StatusBadge tone="off" className="text-status-off-text">
       Out of service
     </StatusBadge>
   );
 }
 
-/** Edit, plus a menu with the status toggle and Delete. */
-function RowButtons(props: { item: Item; actions: RowActions }) {
-  const { item, actions } = props;
+/**
+ * Edit, plus a menu with the status toggle and Delete. An item that is out
+ * with someone can't go out of service until it is back.
+ */
+function RowButtons(props: { item: Item; out: boolean; actions: RowActions }) {
+  const { item, out, actions } = props;
   const active = item.status === "active";
   const menuRef = useRef<HTMLButtonElement>(null);
   return (
-    <div className="flex items-center justify-end gap-1.5">
+    <div className="flex items-center justify-end gap-0.5">
       <Button
-        variant="outline"
+        variant="ghost"
         size="sm"
         aria-label={`Edit ${item.name}`}
         onClick={() => actions.edit(item)}
@@ -420,10 +433,11 @@ function RowButtons(props: { item: Item; actions: RowActions }) {
         >
           <MoreHorizontal aria-hidden="true" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-52">
-          <DropdownMenuItem onClick={() => actions.toggleService(item, menuRef.current)}>
+        <DropdownMenuContent align="end" className="w-60">
+          <DropdownMenuItem disabled={active && out} onClick={() => actions.toggleService(item, menuRef.current)}>
             {active ? <Wrench aria-hidden="true" /> : <CircleCheck aria-hidden="true" />}
             {active ? "Mark out of service" : "Return to service"}
+            {active && out && <span className="ml-auto text-xs">Out now</span>}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onClick={() => actions.remove(item, menuRef.current)}>

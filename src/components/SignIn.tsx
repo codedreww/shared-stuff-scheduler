@@ -19,31 +19,25 @@ export function SignIn(props: { users: User[]; onSignIn(userId: string): void })
 
   return (
     <div className="relative isolate flex min-h-dvh flex-col items-center justify-center overflow-hidden px-4 py-12">
-      {/* Soft periwinkle glow behind the picker. */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[28rem] bg-[radial-gradient(ellipse_at_top,var(--color-brand)_0%,transparent_65%)] opacity-[0.12] dark:opacity-[0.18]"
-      />
-
       <main className="w-full max-w-4xl">
         <div className="mb-10 flex flex-col items-center text-center">
           <LogoMark className="mb-5 size-12 rounded-xl" />
-          <p className="text-sm font-medium text-brand">Shared Stuff Scheduler</p>
+          <p className="text-sm text-muted-foreground">Shared Stuff Scheduler</p>
           <h1 className="mt-1 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
             Who's using the scheduler?
           </h1>
           <p className="mt-3 max-w-md text-pretty text-muted-foreground">
-            Choose your name to book vehicles, projectors and StarLink units.
+            Choose your name to see what's free and what's booked.
           </p>
         </div>
 
-        <ul aria-label="People" className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-center">
+        <ul aria-label="People" className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:justify-center">
           {users.map((user) => (
             <li key={user.id}>
               <button
                 type="button"
                 onClick={() => props.onSignIn(user.id)}
-                className="group relative flex w-full items-center gap-4 rounded-2xl border bg-card p-4 text-left shadow-xs outline-none transition-all hover:-translate-y-0.5 hover:border-brand/50 hover:shadow-md focus-visible:border-brand focus-visible:ring-3 focus-visible:ring-ring/50 active:translate-y-0 sm:w-40 sm:flex-col sm:gap-3 sm:px-4 sm:py-6 sm:text-center"
+                className="group relative flex w-full items-center gap-4 rounded-xl p-4 text-left outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 sm:w-40 sm:flex-col sm:gap-3 sm:px-4 sm:py-6 sm:text-center"
               >
                 <UserAvatar
                   user={user}
@@ -56,7 +50,7 @@ export function SignIn(props: { users: User[]; onSignIn(userId: string): void })
                 </span>
                 <ArrowRight
                   aria-hidden="true"
-                  className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-brand sm:hidden"
+                  className="size-4 shrink-0 text-muted-foreground sm:hidden"
                 />
               </button>
             </li>

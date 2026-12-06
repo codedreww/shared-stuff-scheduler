@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarRange, MapPin } from "lucide-react";
+import { CalendarClock, MapPin } from "lucide-react";
 
 import { ItemLink, ItemName, ItemThumb } from "@/components/ItemLink";
 import { StatusDot } from "@/components/StatusDot";
@@ -12,7 +12,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * An item on small screens: what it is, whether it's free now, what's next,
- * and two buttons: See bookings (its details, at the next seven days) and Book.
+ * and one button that opens its page: the next seven days, who has it booked,
+ * and booking it.
  */
 export function ItemCard(props: {
   item: Item;
@@ -21,7 +22,8 @@ export function ItemCard(props: {
   users: User[];
   now: Date;
   currentUserId: string;
-  onBook(returnFocus: HTMLElement): void;
+  /** False for admins, who see the bookings but can't make one. */
+  canBook: boolean;
 }) {
   const { item, category, bookings, users, now, currentUserId } = props;
   const { openItem } = useApp();
@@ -39,7 +41,7 @@ export function ItemCard(props: {
   }
 
   return (
-    <article className={cn("flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs", !inService && "bg-muted/30")}>
+    <article className="flex flex-col gap-3 py-4">
       <div className="flex items-start gap-3">
         <ItemLink item={item} className="flex min-w-0 flex-1 items-start gap-3">
           <ItemThumb item={item} category={category} className={cn("size-12", !inService && "opacity-60")} />
@@ -53,7 +55,7 @@ export function ItemCard(props: {
             )}
           </span>
         </ItemLink>
-        <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+        <span className="shrink-0 font-mono text-xs text-muted-foreground">
           {item.code}
         </span>
       </div>
@@ -73,25 +75,14 @@ export function ItemCard(props: {
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
-        <Button
-          variant="outline"
-          className="h-9 w-full"
-          aria-label={`See bookings for ${item.name}`}
-          onClick={() => openItem(item.id, "availability")}
-        >
-          <CalendarRange data-icon="inline-start" aria-hidden="true" />
-          See bookings
-        </Button>
-        <Button
-          className="h-9 w-full"
-          disabled={!inService}
-          aria-label={inService ? `Book ${item.name}` : `${item.name} is out of service`}
-          onClick={(event) => props.onBook(event.currentTarget)}
-        >
-          {inService ? "Book" : "Out of service"}
-        </Button>
-      </div>
+      <Button
+        variant="outline"
+        className="h-9 w-full"
+        aria-label={`${props.canBook && inService ? "See bookings and book" : "See bookings for"} ${item.name}`}
+        onClick={() => openItem(item.id, "availability")}
+      >
+        {props.canBook && inService ? "See bookings & book" : "See bookings"}
+      </Button>
     </article>
   );
 }

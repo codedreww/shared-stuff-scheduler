@@ -9,7 +9,7 @@ export const seedUsers: User[] = [
   { id: "u2", name: "Mary Doe", role: "employee" },
   { id: "u3", name: "Steven Doe", role: "employee" },
   { id: "u4", name: "Alex Doe", role: "employee" },
-  { id: "u5", name: "Jamie Doe", role: "employee" },
+  { id: "u5", name: "Priya Doe", role: "employee" },
 ];
 
 export const seedCategories: Category[] = [
@@ -105,7 +105,9 @@ export const seedItems: Item[] = [
 /**
  * Example bookings, dated relative to `today` so the demo never opens onto
  * an empty timeline. One booking runs from yesterday to tomorrow, so something
- * is always out. Nothing is booked on P-02, which is out of service.
+ * is always out, and a few ended last week so the Past tabs have something
+ * to show. Nothing is booked on P-02, which is out of service, and
+ * nothing by John, the admin, who can't hold bookings.
  */
 export function createSeedBookings(today: Date): Booking[] {
   const slot = (offset: number, hour: number) =>
@@ -130,7 +132,7 @@ export function createSeedBookings(today: Date): Booking[] {
     booking(2, "v-01", "u3", [3, 8], [5, 17]),
 
     // Back-to-back on the Hilux: one returns at 12:00, the next picks up at 12:00.
-    booking(3, "v-02", "u1", [1, 9], [2, 12]),
+    booking(3, "v-02", "u3", [1, 9], [2, 12]),
     booking(4, "v-02", "u4", [2, 12], [4, 10]),
 
     booking(5, "v-03", "u5", [5, 8], [8, 17]),
@@ -138,7 +140,12 @@ export function createSeedBookings(today: Date): Booking[] {
     booking(7, "s-01", "u2", [2, 7], [9, 17]),
     booking(8, "s-02", "u3", [3, 9], [6, 16]),
     booking(9, "s-03", "u4", [6, 8], [10, 12]),
-    booking(10, "s-04", "u1", [7, 10], [9, 15]),
+    booking(10, "s-04", "u5", [7, 10], [9, 15]),
+
+    // Returned last week.
+    booking(11, "p-01", "u2", [-6, 9], [-4, 17]),
+    booking(12, "v-03", "u3", [-5, 8], [-3, 17]),
+    booking(13, "s-02", "u4", [-9, 9], [-7, 12]),
   ];
 }
 

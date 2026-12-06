@@ -1,6 +1,8 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { TriangleAlert } from "lucide-react";
 
+import { endBookingLabel } from "@/components/EndBookingDialog";
+
 import type { BookingDraft } from "@/components/BookingDialog";
 import { ItemLink, ItemName, ItemThumb } from "@/components/ItemLink";
 import { StatusDot } from "@/components/StatusDot";
@@ -9,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { bookingPhase, isItemFree, nights, parseSlotKey, toDateKey } from "@/lib/booking";
 import type { Booking, Category, Item, User } from "@/lib/booking";
-import { PHASE_TONES, solidColorClasses } from "@/lib/colors";
 import { formatNights, formatRange, formatShortSlot, initials } from "@/lib/format";
 import { barFor, draftRange, slotAt } from "@/lib/timeline";
 import { cn } from "@/lib/utils";
@@ -24,6 +25,7 @@ export type RowContext = {
   nowPct: number | null; // where the "now" line sits, or null when today is not in view
   currentUserId: string;
   isAdmin: boolean;
+  canBook: boolean; // false for admins, who manage bookings but hold none
   users: Map<string, User>;
   editHintId: string; // id of the text that says Enter edits your booking
   onCreate(draft: BookingDraft, returnFocus: HTMLElement | null): void;
@@ -43,6 +45,8 @@ export function TimelineRow(props: {
   const { weekStart, days, now } = ctx;
   const today = toDateKey(now);
   const bookable = item.status === "active";
+  // Whether this person can start a booking on this row.
+  const creatable = bookable && ctx.canBook;
 
   const trackRef = useRef<HTMLDivElement>(null);
   const bookRef = useRef<HTMLButtonElement>(null);
@@ -75,7 +79,7 @@ export function TimelineRow(props: {
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     pointerType.current = event.pointerType;
     // Touch scrolls the page and is handled as a tap in onClick instead.
-    if (!bookable || event.pointerType === "touch" || event.button !== 0) return;
+    if (!creatable || event.pointerType === "touch" || event.button !== 0) return;
     if (isOnBar(event.target)) return;
     const date = dateAt(event.clientX);
     if (date < today) return; // past days can't be booked
@@ -112,16 +116,12 @@ export function TimelineRow(props: {
   return (
     <div
       role="row"
-      className={cn("group/row grid grid-cols-subgrid col-span-2 border-t", !bookable && "bg-muted/30")}
+      className="group/row col-span-2 grid grid-cols-subgrid border-t"
     >
       <div
         role="rowheader"
-        className="sticky left-0 z-20 flex min-w-0 items-center gap-3 border-r bg-card py-2 pr-2 pl-3"
+        className="sticky left-0 z-40 flex min-w-0 items-center gap-2 border-r bg-background py-2 pr-2 pl-1"
       >
-        <span
-          aria-hidden="true"
-          className={cn("h-8 w-1 shrink-0 rounded-full", solidColorClasses[category.color], !bookable && "opacity-40")}
-        />
         {/* Long names and places wrap onto a second line rather than being cut off. */}
         <div className="min-w-0 flex-1" title={[item.name, item.code, item.location].filter(Boolean).join(" · ")}>
           <ItemLink item={item} className="flex w-full items-center gap-2.5 py-0.5">
@@ -145,11 +145,13 @@ export function TimelineRow(props: {
             </p>
           )}
         </div>
-        {bookable && (
+        {creatable && (
           <Button
             ref={bookRef}
             variant="outline"
             size="sm"
+            // Shown on hover, or while tabbing with the keyboard; always on touch.
+            className="keyboard:group-focus-within/row:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/row:opacity-100"
             data-book-item={item.id}
             aria-label={`Book ${item.name}`}
             onClick={(event) => ctx.onBook(item.id, event.currentTarget)}
@@ -164,9 +166,9 @@ export function TimelineRow(props: {
         ref={trackRef}
         className={cn(
           "relative min-h-14 touch-pan-y select-none",
-          bookable ? "cursor-cell" : "cursor-not-allowed",
+          creatable ? "cursor-cell" : bookable ? "cursor-default" : "cursor-not-allowed",
           !bookable &&
-            "bg-[repeating-linear-gradient(135deg,var(--muted)_0_6px,transparent_6px_12px)]",
+            "bg-[repeating-linear-gradient(135deg,var(--border)_0_1px,transparent_1px_8px)]",
         )}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -175,7 +177,7 @@ export function TimelineRow(props: {
         onLostPointerCapture={endDrag}
         onClick={(event) => {
           // Taps on touch screens; mouse and pen go through the pointer handlers.
-          if (pointerType.current !== "touch" || !bookable || isOnBar(event.target)) return;
+          if (pointerType.current !== "touch" || !creatable || isOnBar(event.target)) return;
           const date = dateAt(event.clientX);
           if (date >= today) create(date, date);
         }}
@@ -186,10 +188,10 @@ export function TimelineRow(props: {
             aria-hidden="true"
             className={cn(
               "absolute inset-y-0",
-              i > 0 && "border-l border-border/70",
-              day < today && "cursor-default bg-muted/70 dark:bg-black/25",
-              day === today && "bg-brand/[0.06]",
-              bookable && day >= today && !drag && "hover:bg-brand/10",
+              i > 0 && "border-l",
+              // Past days can't be booked: a faint wash, and no hover.
+              day < today && "cursor-default bg-foreground/[0.025]",
+              creatable && day >= today && !drag && "hover:bg-foreground/[0.04]",
             )}
             style={{ left: `${(i * 100) / WEEK_DAYS}%`, width: `${100 / WEEK_DAYS}%` }}
           />
@@ -198,7 +200,7 @@ export function TimelineRow(props: {
         {ctx.nowPct !== null && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 z-10 w-0.5 -translate-x-1/2 bg-destructive/70"
+            className="pointer-events-none absolute inset-y-0 z-10 w-px -translate-x-1/2 bg-destructive/80"
             style={{ left: `${ctx.nowPct}%` }}
           />
         )}
@@ -240,7 +242,7 @@ function BookingBar(props: { booking: Booking; item: Item; ctx: RowContext }) {
   const name = mine ? "You" : (user?.name ?? "Someone");
   const phase = bookingPhase(booking, ctx.now);
   // Your own booking can be changed until it ends; once out, only its return.
-  const editable = mine && phase !== "past";
+  const editable = mine && ctx.canBook && phase !== "past";
   const cancellable = (mine || ctx.isAdmin) && phase !== "past";
   const range = formatRange(booking.start, booking.end);
   const outOfService = item.status !== "active";
@@ -270,59 +272,51 @@ function BookingBar(props: { booking: Booking; item: Item; ctx: RowContext }) {
           }
         }}
         className={cn(
-          "@container absolute inset-y-1.5 z-20 flex min-w-1.5 cursor-pointer items-center overflow-hidden rounded-md text-left outline-none transition-colors",
-          "focus-visible:ring-3 focus-visible:ring-ring/60 focus-visible:ring-offset-1 focus-visible:ring-offset-card",
+          // A tinted fill with a solid left edge: yours in the accent, others neutral.
+          "@container absolute inset-y-1.5 z-20 flex min-w-1.5 cursor-pointer items-center overflow-hidden rounded-md border-l-[3px] text-left text-foreground outline-none transition-colors",
+          "focus-visible:ring-3 focus-visible:ring-ring/60 focus-visible:ring-offset-1 focus-visible:ring-offset-background",
           mine
-            ? "bg-brand text-brand-foreground shadow-sm hover:bg-brand/90"
-            : "bg-[color-mix(in_oklch,var(--card),var(--foreground)_12%)] text-foreground ring-1 ring-foreground/15 ring-inset hover:bg-[color-mix(in_oklch,var(--card),var(--foreground)_18%)]",
+            ? "border-brand bg-brand/30 hover:bg-brand/40 data-popup-open:bg-brand/40"
+            : "border-foreground/35 bg-foreground/[0.07] hover:bg-foreground/[0.11] data-popup-open:bg-foreground/[0.11]",
           phase === "past" && "opacity-55",
           bar.clippedStart && "rounded-l-none",
           bar.clippedEnd && "rounded-r-none",
         )}
         style={{ left: `${bar.leftPct}%`, width: `calc(${bar.widthPct}% - 2px)` }}
       >
-        <span className="hidden w-full min-w-0 flex-col px-2 leading-tight @min-[2rem]:flex">
+        <span className="hidden w-full min-w-0 flex-col px-px leading-tight @min-[0.9rem]:flex @min-[2rem]:px-1.5">
           <span className="flex min-w-0 items-center gap-1 text-xs font-medium">
-            {outOfService && <TriangleAlert className="size-3 shrink-0" aria-hidden="true" />}
-            {/* Narrow bars show initials rather than a clipped name. */}
+            {outOfService && (
+              <TriangleAlert className="hidden size-3 shrink-0 @min-[2rem]:block" aria-hidden="true" />
+            )}
+            {/* Narrower bars show "You" or initials rather than a clipped name; the narrowest, small initials. */}
             <span className="hidden truncate @min-[5.5rem]:inline">{name}</span>
-            <span className="truncate @min-[5.5rem]:hidden">{mine ? "You" : initials(name)}</span>
+            <span className="hidden truncate @min-[2rem]:inline @min-[5.5rem]:hidden">
+              {mine ? "You" : initials(name)}
+            </span>
+            <span className="overflow-hidden text-[10px] whitespace-nowrap @min-[2rem]:hidden">
+              {initials(user?.name ?? name)}
+            </span>
           </span>
-          <span className={cn("hidden truncate text-[11px] @min-[9rem]:block", !mine && "opacity-80")}>
+          <span className="hidden truncate text-[11px] opacity-80 @min-[9rem]:block">
             {formatShortSlot(booking.start)} – {formatShortSlot(booking.end)}
           </span>
         </span>
       </PopoverTrigger>
 
-      <PopoverContent side="top" className="w-72 gap-3 p-3">
+      <PopoverContent side="top" className="w-auto max-w-72 min-w-56 gap-3 p-3">
         <div className="flex items-center gap-2.5">
           {user && <UserAvatar user={user} size="sm" />}
           <div className="min-w-0">
-            <p className="truncate font-medium">{mine ? "Your booking" : name}</p>
-            <p className="truncate text-xs text-muted-foreground">
-              <span className="font-mono">{item.code}</span> · {item.name}
-            </p>
+            <p className="truncate font-medium">{mine ? "Your booking" : `Booked by ${name}`}</p>
+            <p className="text-xs text-muted-foreground">{range}</p>
           </div>
-        </div>
-        <div>
-          <p>{range}</p>
-          <p className="text-xs text-muted-foreground">
-            {formatNights(nights(booking.start, booking.end))} ·{" "}
-            <StatusDot tone={PHASE_TONES[phase]} className="mx-0.5 size-1.5 align-middle" />
-            {phase === "upcoming" ? "Not picked up yet" : phase === "active" ? "Out now" : "Returned"}
-          </p>
         </div>
         {outOfService && phase !== "past" && (
           <p className="flex items-start gap-1.5 text-xs text-status-off-text">
             <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
             This item is out of service. Check with the desk before pick-up.
           </p>
-        )}
-        {mine && phase === "active" && (
-          <p className="text-xs text-muted-foreground">Already picked up. You can change the return.</p>
-        )}
-        {!mine && !ctx.isAdmin && (
-          <p className="text-xs text-muted-foreground">Only {name} can change this booking.</p>
         )}
         {(editable || cancellable) && (
           <div className="flex flex-wrap gap-2">
@@ -333,14 +327,14 @@ function BookingBar(props: { booking: Booking; item: Item; ctx: RowContext }) {
             )}
             {cancellable && (
               <Button
-                variant="destructive"
+                variant={phase === "active" ? "outline" : "destructive"}
                 size="sm"
                 onClick={() => {
                   setOpen(false);
                   ctx.onCancel(booking, barRef.current);
                 }}
               >
-                Cancel booking
+                {endBookingLabel(booking, ctx.now, mine)}
               </Button>
             )}
           </div>
