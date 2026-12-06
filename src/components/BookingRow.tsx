@@ -35,7 +35,7 @@ const PHASE_LABELS: Record<BookingPhase, string> = {
  * One booking: what, when, its phase, and (when allowed) Edit and Cancel.
  * Flags bookings on items that are out of service or were removed.
  */
-export function BookingRow(props: {
+function BookingRow(props: {
   booking: Booking;
   /** Show who booked it, for lists that mix people. */
   showOwner?: boolean;
@@ -76,7 +76,7 @@ export function BookingRow(props: {
   return (
     <li
       className={cn(
-        "flex flex-col gap-3 rounded-xl border bg-card p-3 shadow-xs sm:flex-row sm:items-center sm:p-4",
+        "flex flex-col gap-3 rounded-xl border bg-card p-3 shadow-xs @lg:flex-row @lg:items-center @lg:p-4",
         phase === "past" && "bg-card/60",
       )}
     >
@@ -143,7 +143,7 @@ export function BookingRow(props: {
       </div>
 
       {(canEdit || canCancel) && (
-        <div className="flex gap-2 pl-13 sm:shrink-0 sm:pl-0">
+        <div className="flex gap-2 pl-13 @lg:shrink-0 @lg:pl-0">
           {canEdit && (
             <Button
               variant="outline"
@@ -173,7 +173,8 @@ export function BookingRow(props: {
 
 /**
  * A list of booking rows with the edit dialog and cancel confirmation they
- * open. Shows `empty` when there is nothing to list.
+ * open. Shows `empty` when there is nothing to list. Rows put their buttons
+ * beside the details only when the list itself is wide enough.
  */
 export function BookingList(props: {
   bookings: Booking[];
@@ -197,7 +198,7 @@ export function BookingList(props: {
       {props.bookings.length === 0 ? (
         props.empty
       ) : (
-        <ul ref={listRef} tabIndex={-1} aria-label={props.label} className="space-y-2.5 outline-none">
+        <ul ref={listRef} tabIndex={-1} aria-label={props.label} className="@container space-y-2.5 outline-none">
           {props.bookings.map((booking) => (
             <BookingRow
               key={booking.id}

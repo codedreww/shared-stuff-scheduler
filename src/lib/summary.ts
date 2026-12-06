@@ -53,7 +53,7 @@ export function greeting(now: Date): string {
   return "Good evening";
 }
 
-export type PhaseGroups = Record<BookingPhase, Booking[]>;
+type PhaseGroups = Record<BookingPhase, Booking[]>;
 
 /**
  * Bookings split by phase, each sorted soonest first: active by return,
@@ -105,7 +105,7 @@ export function dueBackToday(bookings: Booking[], now: Date): Booking[] {
     .sort((a, b) => a.end.localeCompare(b.end));
 }
 
-export type CategoryAvailability = { category: Category; free: number; total: number };
+type CategoryAvailability = { category: Category; free: number; total: number };
 
 /**
  * For each category, how many in-service items it has and how many of those
