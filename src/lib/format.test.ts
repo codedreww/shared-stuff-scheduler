@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { firstName, formatRange, formatSlot, initials } from "@/lib/format";
+import {
+  firstName,
+  formatDay,
+  formatHour,
+  formatNights,
+  formatRange,
+  formatShortSlot,
+  formatSlot,
+  formatWeekRange,
+  initials,
+} from "@/lib/format";
 
 describe("formatSlot", () => {
   it("shows weekday, day, month and hour", () => {
@@ -32,5 +42,39 @@ describe("initials", () => {
 describe("firstName", () => {
   it("returns the first word", () => {
     expect(firstName("Mary Doe")).toBe("Mary");
+  });
+});
+
+describe("formatShortSlot", () => {
+  it("shows weekday and hour", () => {
+    expect(formatShortSlot("2026-12-08T14:00")).toBe("Tue 14:00");
+  });
+});
+
+describe("formatDay and formatHour", () => {
+  it("writes a date key and an hour", () => {
+    expect(formatDay("2026-12-08")).toBe("Tue 8 Dec 2026");
+    expect(formatHour(7)).toBe("07:00");
+    expect(formatHour(19)).toBe("19:00");
+  });
+});
+
+describe("formatNights", () => {
+  it("says same day, singular and plural", () => {
+    expect(formatNights(0)).toBe("Same day");
+    expect(formatNights(1)).toBe("1 night");
+    expect(formatNights(3)).toBe("3 nights");
+  });
+});
+
+describe("formatWeekRange", () => {
+  it("shares the month and year when it can", () => {
+    expect(formatWeekRange("2026-12-07")).toBe("7 – 13 Dec 2026");
+  });
+  it("names both months across a month boundary", () => {
+    expect(formatWeekRange("2026-11-30")).toBe("30 Nov – 6 Dec 2026");
+  });
+  it("names both years across a year boundary", () => {
+    expect(formatWeekRange("2026-12-28")).toBe("28 Dec 2026 – 3 Jan 2027");
   });
 });

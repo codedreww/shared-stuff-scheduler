@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { barFor, slotAt } from "@/lib/timeline";
+import { barFor, draftRange, firstFreeDraft, slotAt } from "@/lib/timeline";
 
 const RANGE = "2026-12-07";
 
@@ -57,5 +57,78 @@ describe("slotAt", () => {
   it("stays inside the range at the edges", () => {
     expect(slotAt(0, RANGE, 7)).toBe("2026-12-07T07:00");
     expect(slotAt(100, RANGE, 7)).toBe("2026-12-13T19:00");
+  });
+});
+
+describe("draftRange", () => {
+  // Mon 7 Dec 2026, 10:30 local time.
+  const now = new Date(2026, 11, 7, 10, 30);
+
+  it("books 9:00 to 17:00 on a future day", () => {
+    expect(draftRange("2026-12-09", "2026-12-09", now)).toEqual({
+      start: "2026-12-09T09:00",
+      end: "2026-12-09T17:00",
+    });
+  });
+
+  it("starts at the next hour today once 9:00 has passed", () => {
+    expect(draftRange("2026-12-07", "2026-12-07", now)).toEqual({
+      start: "2026-12-07T11:00",
+      end: "2026-12-07T17:00",
+    });
+  });
+
+  it("returns at closing time when picked up after 17:00", () => {
+    expect(draftRange("2026-12-07", "2026-12-07", new Date(2026, 11, 7, 17, 10))).toEqual({
+      start: "2026-12-07T18:00",
+      end: "2026-12-07T19:00",
+    });
+  });
+
+  it("moves to the next morning once the last pick-up has passed", () => {
+    expect(draftRange("2026-12-07", "2026-12-07", new Date(2026, 11, 7, 19, 30))).toEqual({
+      start: "2026-12-08T09:00",
+      end: "2026-12-08T17:00",
+    });
+  });
+
+  it("spans a drag from 9:00 on the first day to 17:00 on the last, either direction", () => {
+    const range = { start: "2026-12-08T09:00", end: "2026-12-10T17:00" };
+    expect(draftRange("2026-12-08", "2026-12-10", now)).toEqual(range);
+    expect(draftRange("2026-12-10", "2026-12-08", now)).toEqual(range);
+  });
+
+  it("skips past days in a drag, and refuses one that is all in the past", () => {
+    expect(draftRange("2026-12-05", "2026-12-08", now)).toEqual({
+      start: "2026-12-07T11:00",
+      end: "2026-12-08T17:00",
+    });
+    expect(draftRange("2026-12-05", "2026-12-06", now)).toBeNull();
+  });
+});
+
+describe("firstFreeDraft", () => {
+  const now = new Date(2026, 11, 7, 10, 30);
+  const busy = (start: string, end: string) => ({ id: start, itemId: "van", userId: "u1", start, end });
+
+  it("takes the first day when it is free", () => {
+    expect(firstFreeDraft("van", "2026-12-08", 7, [], now)).toEqual({
+      start: "2026-12-08T09:00",
+      end: "2026-12-08T17:00",
+    });
+  });
+
+  it("skips days that clash", () => {
+    const bookings = [busy("2026-12-07T09:00", "2026-12-09T12:00")];
+    expect(firstFreeDraft("van", "2026-12-07", 7, bookings, now)).toEqual({
+      start: "2026-12-10T09:00",
+      end: "2026-12-10T17:00",
+    });
+  });
+
+  it("falls back to the first day when nothing is free, and to null in the past", () => {
+    const bookings = [busy("2026-12-01T09:00", "2026-12-30T12:00")];
+    expect(firstFreeDraft("van", "2026-12-08", 3, bookings, now)?.start).toBe("2026-12-08T09:00");
+    expect(firstFreeDraft("van", "2026-11-30", 3, [], now)).toBeNull();
   });
 });

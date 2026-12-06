@@ -17,6 +17,10 @@ export type AppContextValue = {
   isAdmin: boolean;
   page: Page;
   setPage(page: Page): void;
+  /** Category Browse should open filtered to; null for all. Set by openBrowse. */
+  browseCategoryId: string | null;
+  /** Goes to Browse, filtered to one category when given. */
+  openBrowse(categoryId?: string): void;
   apply<T>(result: StoreResult<T>, successMessage?: string): boolean; // sets state, toasts, returns ok
   signOut(): void;
   resetDemo(): void;
@@ -51,6 +55,7 @@ export function useAppValue(options: {
   const isAdmin = currentUser.role === "admin";
 
   const [requested, setRequested] = useState<Page>(() => pageFromHash(isAdmin));
+  const [browseCategoryId, setBrowseCategoryId] = useState<string | null>(null);
   // Someone who stops being an admin (another tab, a reset) leaves Manage items.
   const page: Page = requested === "items" && !isAdmin ? "dashboard" : requested;
 
@@ -75,8 +80,18 @@ export function useAppValue(options: {
       // Assigning the hash adds a history entry, so Back returns here.
       if (window.location.hash !== `#${allowed}`) window.location.hash = allowed;
       setRequested(allowed);
+      // Ordinary navigation shows every category.
+      setBrowseCategoryId(null);
     },
     [isAdmin],
+  );
+
+  const openBrowse = useCallback(
+    (categoryId?: string) => {
+      setPage("browse");
+      setBrowseCategoryId(categoryId ?? null);
+    },
+    [setPage],
   );
 
   const apply = useCallback(
@@ -98,7 +113,18 @@ export function useAppValue(options: {
   }, [setState]);
 
   return useMemo(
-    () => ({ state, currentUser, isAdmin, page, setPage, apply, signOut, resetDemo }),
-    [state, currentUser, isAdmin, page, setPage, apply, signOut, resetDemo],
+    () => ({
+      state,
+      currentUser,
+      isAdmin,
+      page,
+      setPage,
+      browseCategoryId,
+      openBrowse,
+      apply,
+      signOut,
+      resetDemo,
+    }),
+    [state, currentUser, isAdmin, page, setPage, browseCategoryId, openBrowse, apply, signOut, resetDemo],
   );
 }

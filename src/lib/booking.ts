@@ -214,3 +214,85 @@ export function nights(start: string, end: string): number {
   const days = (key: string) => hoursOf(toSlotKey(parseSlotKey(key).date, 0)) / 24;
   return days(end) - days(start);
 }
+
+/** The booking under way on an item right now, if any. */
+export function currentBooking(
+  itemId: string,
+  bookings: Booking[],
+  now: Date,
+): Booking | undefined {
+  return bookings.find((b) => b.itemId === itemId && bookingPhase(b, now) === "active");
+}
+
+/** The soonest booking on an item that has not started yet, if any. */
+export function nextBooking(
+  itemId: string,
+  bookings: Booking[],
+  now: Date,
+): Booking | undefined {
+  let soonest: Booking | undefined;
+  for (const b of bookings) {
+    if (b.itemId !== itemId || bookingPhase(b, now) !== "upcoming") continue;
+    if (!soonest || b.start < soonest.start) soonest = b;
+  }
+  return soonest;
+}
+
+/**
+ * Other active items in the same category as the requested one that are free
+ * for the whole requested range, in catalogue order, at most `limit` of them.
+ */
+export function freeAlternatives(
+  request: Span,
+  items: Item[],
+  bookings: Booking[],
+  ignoreId?: string,
+  limit = 3,
+): Item[] {
+  const wanted = items.find((i) => i.id === request.itemId);
+  if (!wanted) return [];
+  return items
+    .filter(
+      (i) =>
+        i.id !== wanted.id &&
+        i.categoryId === wanted.categoryId &&
+        i.status === "active" &&
+        isItemFree(i.id, request.start, request.end, bookings, ignoreId),
+    )
+    .slice(0, limit);
+}
+
+/** A slot key moved by a whole number of hours, ignoring daylight saving. */
+export function addHours(key: string, hours: number): string {
+  const d = new Date((hoursOf(key) + hours) * 3_600_000);
+  return toSlotKey(d.toISOString().slice(0, 10), d.getUTCHours());
+}
+
+/**
+ * The earliest hour on `date` that can still be booked as a pick-up:
+ * desk hours only, and not an hour that has already begun. Null when none.
+ */
+export function firstBookableHour(date: string, now: Date): number | null {
+  const today = toDateKey(now);
+  if (date < today) return null;
+  if (date > today) return OPEN_HOUR;
+  const hour = Math.max(now.getHours() + 1, OPEN_HOUR);
+  return hour > CLOSE_HOUR ? null : hour;
+}
+
+/**
+ * The return that keeps a booking the same length when its pick-up moves to
+ * `nextStart`, nudged into desk hours (and always after the new pick-up).
+ */
+export function keepDuration(prevStart: string, prevEnd: string, nextStart: string): string {
+  const length = hoursOf(prevEnd) - hoursOf(prevStart);
+  const end = addHours(nextStart, length > 0 ? length : 1);
+  const { date, hour } = parseSlotKey(end);
+  if (hour < OPEN_HOUR) return toSlotKey(date, OPEN_HOUR);
+  if (hour > CLOSE_HOUR) {
+    const closing = toSlotKey(date, CLOSE_HOUR);
+    if (closing > nextStart) return closing;
+    return toSlotKey(parseSlotKey(addHours(closing, 24)).date, OPEN_HOUR);
+  }
+  return end;
+}

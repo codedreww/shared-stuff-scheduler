@@ -34,3 +34,46 @@ export function initials(name: string): string {
 export function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] ?? name;
 }
+
+/** "Tue 14:00": weekday and hour, for labels inside timeline bars. */
+export function formatShortSlot(key: string): string {
+  return format(slotToDate(key), "EEE HH:mm");
+}
+
+/** The local Date at midnight of a date key "2026-12-08". */
+export function dateKeyToDate(dateKey: string): Date {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+
+/** "Tue 8 Dec 2026" for a date key. */
+export function formatDay(dateKey: string): string {
+  return format(dateKeyToDate(dateKey), "EEE d MMM yyyy");
+}
+
+/** 7 → "07:00" */
+export function formatHour(hour: number): string {
+  return `${String(hour).padStart(2, "0")}:00`;
+}
+
+/** "Same day", "1 night", "3 nights". */
+export function formatNights(count: number): string {
+  if (count <= 0) return "Same day";
+  return count === 1 ? "1 night" : `${count} nights`;
+}
+
+/**
+ * The seven days from a Monday, written compactly:
+ * "7 – 13 Dec 2026", "30 Nov – 6 Dec 2026", "28 Dec 2026 – 3 Jan 2027".
+ */
+export function formatWeekRange(startDateKey: string): string {
+  const first = dateKeyToDate(startDateKey);
+  const last = new Date(first.getFullYear(), first.getMonth(), first.getDate() + 6);
+  if (first.getFullYear() !== last.getFullYear()) {
+    return `${format(first, "d MMM yyyy")} – ${format(last, "d MMM yyyy")}`;
+  }
+  if (first.getMonth() !== last.getMonth()) {
+    return `${format(first, "d MMM")} – ${format(last, "d MMM yyyy")}`;
+  }
+  return `${format(first, "d")} – ${format(last, "d MMM yyyy")}`;
+}

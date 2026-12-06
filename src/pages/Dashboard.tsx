@@ -11,7 +11,7 @@ import { firstName } from "@/lib/format";
 
 /** Placeholder: Task 5 replaces the body with the full dashboard. */
 export function Dashboard() {
-  const { state, currentUser, setPage } = useApp();
+  const { state, currentUser, setPage, openBrowse } = useApp();
   const now = useNow();
 
   const mine = state.bookings.filter((b) => b.userId === currentUser.id);
@@ -65,7 +65,12 @@ export function Dashboard() {
                     {items.length === 0 ? "None in service" : `${free} of ${items.length} free`}
                   </p>
                 </div>
-                <Button variant="outline" size="sm" onClick={() => setPage("browse")}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-label={`Book from ${category.name}`}
+                  onClick={() => openBrowse(category.id)}
+                >
                   Book
                 </Button>
               </li>
