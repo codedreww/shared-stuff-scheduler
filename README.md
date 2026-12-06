@@ -1,14 +1,22 @@
 # Shared Stuff Scheduler
 
-A small web app for booking shared company resources — a company vehicle, a portable projector, and a StarLink Mobile Unit — without double-booking.
+A small web app for loaning out shared company items — vehicles, projectors, StarLink units, and anything else an admin adds — for one or more days, without double-booking.
 
 Live demo: https://shared-stuff-scheduler.vercel.app/
 
-Built with React, Vite, TypeScript, Tailwind CSS, and shadcn/ui (the Base UI variant), with tests in Vitest. There is no server; data lives in the browser's `localStorage`, and the app is deployed on Vercel as a static site. I developed it with help from T3 Code.
+Built with React, Vite, TypeScript, Tailwind CSS, and shadcn/ui (the Base UI variant), with tests in Vitest. There is still no server; data lives in the browser's `localStorage`, and the app is deployed on Vercel as a static site.
+
+## What changed since the first version
+
+The first version booked three fixed resources by the hour on a single day. This version is built around the three points of feedback on it.
+
+- **"Someone should be able to add more things to loan out."** There is now an admin (John Doe) with a **Manage items** page: add items and categories, edit them, take an item out of service, or delete it. Each item is a single physical thing with its own code, such as `V-01`.
+- **"No multi-day booking was a major loss."** A booking now runs from a pick-up time on one day to a return time on another, up to 14 days. Browse shows a seven-day timeline where you click a free day, or drag across several, to book.
+- **"The frontend was bland."** It is now a sidebar app with a dashboard, colour-coded categories, a timeline with a "now" line, dark mode, and a phone layout with item cards and a bottom tab bar.
 
 ## How to run it
 
-Requires Node.js and npm.
+Requires Node.js 20.19+ or 22.12+ (what Vite 8 needs) and npm.
 
 ```bash
 npm install
@@ -19,56 +27,60 @@ Open the local URL that Vite prints in the terminal.
 
 Other scripts:
 
-- `npm test` — runs the Vitest test suite (`src/lib/booking.test.ts`).
+- `npm test` — runs the Vitest suite in `src/lib/`.
 - `npm run build` — type-checks and builds the production bundle.
 
-To reset back to the seeded example data, clear the site's `localStorage` (key `shared-stuff-scheduler:v1`) and refresh the page.
+To go back to the example data, open the user menu (bottom of the sidebar, or your initials on a phone) and choose **Reset demo data**.
 
 ## What it does
 
-- **User picker:** A "Booking as" dropdown lets you switch between three seeded users instead of logging in.
-- **Resources:** Tabs switch between the Company Vehicle, Portable Projector, and StarLink Mobile Unit, each with a short description.
-- **Date controls:** Move by previous/next day, jump via a calendar, or return to Today. Past dates are disabled.
-- **Day grid:** Shows hourly slots from 7:00 to 19:00 for the selected resource and date, displaying who booked each block and styling your own bookings differently. Select free hours by dragging with a mouse, or by clicking a start hour and then an end hour (which also works on a phone), then press **Book**. This design is inspired heavily by when2meet.
-- **My bookings:** Lists the selected user's upcoming bookings across all resources, each with a **Cancel** button and confirmation dialog. Cancelling frees the hours for everyone.
-- **Seed data:** Starts with example bookings dated relative to today so the grid is never empty.
+- **Sign-in picker:** Choose one of five people. John Doe is the admin; the others are employees.
+- **Dashboard:** What you have out and when it is due back, your next bookings, and how many of each category are free right now. The admin also sees everything that is out across the company, what is due back or starting today, and how many items are out of service.
+- **Browse:** Search and category filters over a seven-day timeline, one row per item. Click a free day or drag across days to book, or press **Book** on a row. Hover a bar to see who has it; double-click your own to change it. A short tip explains this until you dismiss it or make your first booking. On a phone the timeline becomes item cards showing "Free now" or when the item is back.
+- **Booking form:** One dialog for booking and editing. It says as you type whether the item is free ("Available · 2 nights") or who has it, and on a clash offers free items in the same category.
+- **My bookings:** Active, Upcoming and Past tabs, with Edit and Cancel. The admin can switch to Everyone and cancel any booking that has not ended.
+- **Manage items (admin):** Items by category with code, location, status and how many bookings are out now or coming up.
 
 ### How double bookings are prevented
 
-- All booking rules live in `src/lib/booking.ts` as pure functions with no React or storage dependencies. Two bookings overlap when they have the same resource and date and `a.startHour < b.endHour && b.startHour < a.endHour`. End hours are exclusive, so back-to-back bookings (12:00 to 14:00 followed by 14:00 to 15:00) are allowed.
-- The grid stops a drag or click selection from crossing an already-booked hour, but that is only a UI convenience. The real check runs in `src/lib/store.ts`: `addBooking` re-reads `localStorage` and re-runs `validateBooking` before writing, so a second open tab with stale state cannot double-book.
-- `src/lib/booking.test.ts` has 24 tests covering overlap cases, validation rules, and a check that the seed data has no conflicts.
+- All booking rules live in `src/lib/booking.ts` as pure functions with no React, storage, or clock. Two bookings conflict when they are for the same item and `a.start < b.end && b.start < a.end`, where start and end are slot keys like `2026-12-08T09:00`. Because they are fixed-width local times, comparing the strings compares the times.
+- The end is exclusive, so back-to-back loans work: one returned at 10:00 and the next picked up at 10:00.
+- The timeline and form warn about clashes as you go, but that is only a convenience. The real check runs in `src/lib/store.ts`, which re-reads `localStorage` and re-runs `validateBooking` before every write, so a second open tab with stale data cannot double-book.
+- When you edit a booking, the check ignores the booking being edited, so keeping the same times does not clash with itself.
+- There are 124 tests in `src/lib/` covering the overlap cases, validation, timeline maths, the store, and a check that the seed data has no conflicts.
 
 ## Assumptions
 
-- **No authentication:** A user picker is enough to show who booked what for this scope.
-- **Single-day whole hours:** Bookings are whole hours between 7:00 and 19:00 on a single date. Multi-day bookings are not supported, which is a real limitation for the company vehicle.
-- **No past bookings:** You cannot book a past date or an hour today that has already started.
-- **Cancel only:** You can only cancel your own bookings. There is no in-place editing; you cancel and rebook.
-- **Uniform rules:** All three resources follow the same hours and booking rules.
-- **Per-browser data:** Each browser starts from its own copy of the seed data in `localStorage`. Bookings are not shared between devices, and this setup cannot resolve two people on different machines booking the same slot at the same moment — that requires a server.
+- **Mock sign-in:** Five people, one of them an admin, picked from a list. There are no passwords and no real security.
+- **Instant confirmation:** A booking is confirmed when you make it, not requested and approved.
+- **Continuous loans:** A multi-day booking holds the item the whole time, nights included.
+- **Desk hours:** Pick-up and return are on the hour between 7:00 and 19:00. You cannot book a time that has already started.
+- **14-day limit:** The longest loan is 14 days.
+- **Individual items:** You book a specific unit by its code, not "any projector".
+- **Out of service:** Blocks new bookings. Existing bookings stay and are flagged so people check with the desk; an item can only be deleted once none are left.
+- **Per-browser data:** Everything lives in this browser's `localStorage`. Bookings are not shared between devices.
 
 ## One decision I like
 
-Keeping the booking rules in a small pure module (`src/lib/booking.ts`), separate from both the UI components and `localStorage`.
+Keeping the booking rules in a small pure module (`src/lib/booking.ts`), separate from both the UI and `localStorage`.
 
-- The overlap and validation logic is easy to read and test on its own without mounting React or mocking storage.
-- The UI cannot bypass the rules because `src/lib/store.ts` calls `validateBooking` on fresh state before every save.
-- If this were moved behind an API later, the same rule module could run on the server without changes.
+- The same overlap formula survived the move from single-day hours to multi-day loans. Only the shape of a start and end changed (an hour on a date became a slot key), because the rules were isolated.
+- The logic is easy to test on its own without mounting React or mocking storage, and the same module could run on a server later.
+- The UI cannot bypass the rules, because `src/lib/store.ts` calls `validateBooking` on fresh state before every save.
 
 ## If I had more time
 
-- **A real database.** I would design a schema and host it on Supabase or Neon, both Postgres services that connect directly to Vercel, so bookings are shared between everyone instead of living in one browser.
-- **A server that settles simultaneous requests.** Once the app is live, two people can try to book the same slot at the same moment. A server can decide which request arrived first and reject the other, which browser storage cannot do.
-- **A login page.** Real accounts would replace the "Booking as" dropdown.
-- **A week view, multi-day bookings and editing.** A week view would show availability across several days at once, multi-day bookings matter most for the vehicle, and editing would replace cancel-and-rebook.
-- **A dark theme.** It is the least important item here, but I prefer sites that have one.
+- **A shared database with an overlap constraint.** Postgres can refuse overlapping ranges for the same item itself, so two people on different devices could not double-book at the same moment.
+- **Real sign-in.** Company accounts instead of the picker.
+- **Check-out and return at the desk.** A QR code on each item, scanned when it goes out and comes back.
+- **Late returns.** Handling an item that comes back late and runs into the next person's booking.
+- **Booking by category.** Ask for "a projector" and have a free unit assigned automatically.
+- **Notifications.** Reminders before pick-up and when something is due back.
 
 ## How I used AI tools
 
-I used T3 Code with Claude throughout the project: to read through the brief, talk through stack choices and assumptions, plan the build order, and write much of the code (the booking rules, store, tests, and components), which I read, ran, and adjusted.
+The first version was built with T3 Code and Claude, as described in that version's README on the `main` branch.
 
-Things I changed or questioned along the way:
+This version was planned in conversation with Claude, starting from the feedback, and written up as a plan in `docs/superpowers/plans/`. Claude Code subagents then built it task by task from that plan, and each task was reviewed and checked in the browser before moving on.
 
-- My first idea was to store bookings in a local JSON file and deploy on Vercel. Talking it through made it clear those conflict because Vercel's filesystem is read-only, so I switched to browser `localStorage` with no server.
-- I rewrote parts of the generated booking code in a plainer style I find easier to read (such as simple loops instead of array one-liners) and replaced the generated example users and resource descriptions with my own.
+<!-- Andrew: add what you changed or questioned in this round -->
