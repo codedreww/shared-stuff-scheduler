@@ -1,7 +1,7 @@
 // Lists and wording for the dashboard and the bookings pages.
 // Pure: no React, no storage, no clock (`now` is a parameter).
 
-import { bookingPhase, parseSlotKey, toDateKey } from "@/lib/booking";
+import { bookingPhase, parseSlotKey, toDateKey, toSlotKey } from "@/lib/booking";
 import type { Booking, BookingPhase, Category, Item, User } from "@/lib/booking";
 import { formatHour, formatSlot } from "@/lib/format";
 import { shiftDate } from "@/lib/timeline";
@@ -161,4 +161,28 @@ export function itemStatusCounts(
     else counts.free += 1;
   }
   return counts;
+}
+
+/** What an item is doing right now. */
+export type ItemNow =
+  | { kind: "free" }
+  | { kind: "out"; booking: Booking }
+  | { kind: "off" };
+
+/** Free, out with someone (and which booking), or out of service. */
+export function itemNow(item: Item, bookings: Booking[], now: Date): ItemNow {
+  if (item.status !== "active") return { kind: "off" };
+  const out = bookings.find((b) => b.itemId === item.id && bookingPhase(b, now) === "active");
+  return out ? { kind: "out", booking: out } : { kind: "free" };
+}
+
+/**
+ * An item's bookings that are out now or start within the next `days` days,
+ * soonest first. Used for "Upcoming bookings" on the item details.
+ */
+export function bookingsAhead(itemId: string, bookings: Booking[], now: Date, days: number): Booking[] {
+  const until = toSlotKey(shiftDate(toDateKey(now), days), 0);
+  return bookings
+    .filter((b) => b.itemId === itemId && bookingPhase(b, now) !== "past" && b.start < until)
+    .sort((a, b) => a.start.localeCompare(b.start));
 }

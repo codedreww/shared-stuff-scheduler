@@ -2,6 +2,7 @@ import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import { TriangleAlert } from "lucide-react";
 
 import type { BookingDraft } from "@/components/BookingDialog";
+import { ItemLink, ItemName, ItemThumb } from "@/components/ItemLink";
 import { StatusDot } from "@/components/StatusDot";
 import { UserAvatar } from "@/components/UserAvatar";
 import { Button } from "@/components/ui/button";
@@ -123,15 +124,22 @@ export function TimelineRow(props: {
         />
         {/* Long names and places wrap onto a second line rather than being cut off. */}
         <div className="min-w-0 flex-1" title={[item.name, item.code, item.location].filter(Boolean).join(" · ")}>
-          <p className={cn("line-clamp-2 text-sm leading-snug font-medium", !bookable && "text-muted-foreground")}>
-            {item.name}
-          </p>
-          <p className="line-clamp-2 text-xs text-muted-foreground">
-            <span className="font-mono">{item.code}</span>
-            {item.location && <> · {item.location}</>}
-          </p>
+          <ItemLink item={item} className="flex w-full items-center gap-2.5 py-0.5">
+            <ItemThumb item={item} category={category} className={cn("size-8 rounded-md", !bookable && "opacity-60")} />
+            <span className="min-w-0 flex-1">
+              <ItemName
+                className={cn("line-clamp-2 text-sm leading-snug font-medium", !bookable && "text-muted-foreground")}
+              >
+                {item.name}
+              </ItemName>
+              <span className="line-clamp-2 text-xs text-muted-foreground">
+                <span className="font-mono">{item.code}</span>
+                {item.location && <> · {item.location}</>}
+              </span>
+            </span>
+          </ItemLink>
           {!bookable && (
-            <p className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-status-off-text">
+            <p className="mt-0.5 flex items-center gap-1.5 pl-10.5 text-xs font-medium text-status-off-text">
               <StatusDot tone="off" className="size-1.5" />
               Out of service
             </p>

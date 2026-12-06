@@ -152,3 +152,8 @@ export function shiftDate(dateKey: string, days: number): string {
 export function rangeDays(startDate: string, count: number): string[] {
   return Array.from({ length: count }, (_, i) => shiftDate(startDate, i));
 }
+
+/** True when nothing is booked on the item at any hour of `dateKey`. */
+export function isDayFree(itemId: string, dateKey: string, bookings: Booking[]): boolean {
+  return isItemFree(itemId, toSlotKey(dateKey, 0), toSlotKey(shiftDate(dateKey, 1), 0), bookings);
+}

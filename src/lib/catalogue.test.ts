@@ -98,6 +98,8 @@ describe("fieldForItemError and isCategoryNameError", () => {
     expect(fieldForItemError("Enter a code.")).toBe("code");
     expect(fieldForItemError("That code is already used by another item.")).toBe("code");
     expect(fieldForItemError("Choose a category.")).toBe("category");
+    expect(fieldForItemError("That photo is too large to save in this browser. Try a smaller one.")).toBe("photo");
+    expect(fieldForItemError("That photo can't be used. Choose another.")).toBe("photo");
     expect(fieldForItemError("Only an admin can manage items.")).toBeNull();
   });
 

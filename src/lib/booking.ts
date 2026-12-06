@@ -28,6 +28,8 @@ export type Item = {
   description: string;
   location: string; // e.g. "Bay 3"
   status: ItemStatus;
+  /** A small JPEG as a data URL ("data:image/jpeg;base64,…"), resized before saving. */
+  photo?: string;
 };
 
 export type Booking = {

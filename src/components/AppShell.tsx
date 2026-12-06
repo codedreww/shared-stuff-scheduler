@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 
+import { ItemDetailDialog } from "@/components/ItemDetailDialog";
 import { MobileNav, MobileTopBar } from "@/components/MobileNav";
 import { PAGE_TITLES } from "@/components/nav-items";
 import { Sidebar } from "@/components/Sidebar";
@@ -43,6 +44,7 @@ export function AppShell() {
         </main>
         <MobileNav />
       </div>
+      <ItemDetailDialog />
     </div>
   );
 }

@@ -96,7 +96,7 @@ export const CATEGORY_ICONS: CategoryIconName[] = [
   "box",
 ];
 
-export type ItemField = "name" | "code" | "category";
+export type ItemField = "name" | "code" | "category" | "photo";
 
 /** Which form field a refusal from addItem or updateItem is about, if any. */
 export function fieldForItemError(reason: string): ItemField | null {
@@ -105,6 +105,7 @@ export function fieldForItemError(reason: string): ItemField | null {
     return "code";
   }
   if (reason === "Choose a category.") return "category";
+  if (reason.startsWith("That photo ")) return "photo";
   return null;
 }
 

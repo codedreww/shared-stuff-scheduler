@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, Clock, Package, Pencil, X } from "lucide-react";
 
 import { BookingDialog, type BookingDraft } from "@/components/BookingDialog";
-import { CategoryIcon } from "@/components/CategoryIcon";
+import { ItemLink, ItemName, ItemThumbLink } from "@/components/ItemLink";
 import { StatusBadge } from "@/components/StatusDot";
 import { UserAvatar } from "@/components/UserAvatar";
 import {
@@ -82,8 +82,8 @@ function BookingRow(props: {
       )}
     >
       <div className="flex min-w-0 flex-1 gap-3">
-        {category ? (
-          <CategoryIcon category={category} className={cn("size-10", phase === "past" && "opacity-60")} />
+        {item ? (
+          <ItemThumbLink item={item} category={category} className={cn("size-10", phase === "past" && "opacity-60")} />
         ) : (
           <span
             aria-hidden="true"
@@ -95,7 +95,15 @@ function BookingRow(props: {
 
         <div className="min-w-0 flex-1 space-y-0.5">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h3 className={cn("font-medium leading-snug", !item && "text-muted-foreground")}>{itemName}</h3>
+            <h3 className={cn("font-medium leading-snug", !item && "text-muted-foreground")}>
+              {item ? (
+                <ItemLink item={item}>
+                  <ItemName>{itemName}</ItemName>
+                </ItemLink>
+              ) : (
+                itemName
+              )}
+            </h3>
             {item && (
               <span className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
                 {item.code}

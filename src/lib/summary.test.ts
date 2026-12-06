@@ -3,12 +3,14 @@ import { describe, expect, it } from "vitest";
 import type { Booking, Category, Item, User } from "@/lib/booking";
 import {
   availabilityByCategory,
+  bookingsAhead,
   dueBackText,
   dueBackToday,
   filterBookings,
   greeting,
   groupByPhase,
   isWithinDay,
+  itemNow,
   itemStatusCounts,
   liveBookingCount,
   relativeSlot,
@@ -197,5 +199,34 @@ describe("itemStatusCounts", () => {
       b("3", "d", "2026-12-07T09:00", "2026-12-08T09:00"), // out but out of service
     ];
     expect(itemStatusCounts(items, bookings, NOW)).toEqual({ free: 2, out: 1, offline: 1 });
+  });
+});
+
+describe("itemNow", () => {
+  const bookings = [b("1", "a", "2026-12-07T09:00", "2026-12-08T09:00")];
+
+  it("is out with the booking under way", () => {
+    expect(itemNow(item("a", "c"), bookings, NOW)).toEqual({ kind: "out", booking: bookings[0] });
+  });
+
+  it("is free when nothing is under way", () => {
+    expect(itemNow(item("b", "c"), bookings, NOW)).toEqual({ kind: "free" });
+  });
+
+  it("is out of service whatever its bookings", () => {
+    expect(itemNow(item("a", "c", "out_of_service"), bookings, NOW)).toEqual({ kind: "off" });
+  });
+});
+
+describe("bookingsAhead", () => {
+  it("lists bookings out now or starting within the window, soonest first", () => {
+    const bookings = [
+      b("later", "a", "2026-12-20T09:00", "2026-12-21T09:00"), // 13 days ahead: in
+      b("far", "a", "2026-12-21T09:00", "2026-12-22T09:00"), // starts on day 14: out
+      b("now", "a", "2026-12-07T09:00", "2026-12-08T09:00"),
+      b("past", "a", "2026-12-01T09:00", "2026-12-02T09:00"),
+      b("other", "x", "2026-12-08T09:00", "2026-12-09T09:00"),
+    ];
+    expect(bookingsAhead("a", bookings, NOW, 14).map((x) => x.id)).toEqual(["now", "later"]);
   });
 });

@@ -2,6 +2,7 @@
 
 import { createSeedState } from "@/data/seed";
 import { bookingPhase, validateBooking } from "@/lib/booking";
+import { isPhotoDataUrl } from "@/lib/photo";
 import type {
   Booking,
   BookingRequest,
@@ -100,7 +101,8 @@ function isItem(i: unknown): i is Item {
   return (
     isRow(i) &&
     hasStrings(i, ["id", "code", "name", "categoryId", "description", "location"]) &&
-    isOneOf(i.status, STATUSES)
+    isOneOf(i.status, STATUSES) &&
+    (i.photo === undefined || isPhotoDataUrl(i.photo))
   );
 }
 
@@ -155,6 +157,24 @@ function write(state: AppState): void {
     saveFailed = true;
   }
 }
+
+/**
+ * Saves only if localStorage takes it, and leaves everything as it was
+ * otherwise. Used for photos: they are what fills storage, so a photo that
+ * does not fit is refused rather than kept in memory, where it would vanish
+ * on the next reload.
+ */
+function writeOrRefuse(state: AppState): boolean {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    return false;
+  }
+  memoryFallback = state;
+  return true;
+}
+
+export const PHOTO_TOO_LARGE = "That photo is too large to save in this browser. Try a smaller one.";
 
 /** The saved state. Seeds the example data the first time the app is opened. */
 export function loadState(): AppState {
@@ -330,7 +350,17 @@ function checkItem(state: AppState, item: ItemInput, ownId?: string): string | n
   if (!state.categories.some((c) => c.id === item.categoryId)) {
     return "Choose a category.";
   }
+  if (item.photo !== undefined && !isPhotoDataUrl(item.photo)) {
+    return "That photo can't be used. Choose another.";
+  }
   return null;
+}
+
+/** Drops a `photo: undefined` key, so "no photo" is always stored the same way. */
+function withoutEmptyPhoto(item: Item): Item {
+  if (item.photo !== undefined) return item;
+  const { photo: _photo, ...rest } = item;
+  return rest;
 }
 
 /** Adds an item to the catalogue. Admin only. */
@@ -342,9 +372,13 @@ export function addItem(input: ItemInput, actorId: string): StoreResult<Item> {
   const problem = checkItem(state, clean);
   if (problem) return fail(state, problem);
 
-  const item: Item = { ...clean, id: crypto.randomUUID() };
+  const item: Item = withoutEmptyPhoto({ ...clean, id: crypto.randomUUID() });
   const next = { ...state, items: [...state.items, item] };
-  write(next);
+  if (item.photo !== undefined) {
+    if (!writeOrRefuse(next)) return fail(state, PHOTO_TOO_LARGE);
+  } else {
+    write(next);
+  }
   return succeed<Item>(next, item);
 }
 
@@ -360,7 +394,7 @@ export function updateItem(
   const existing = state.items.find((i) => i.id === itemId);
   if (!existing) return fail(state, "That item no longer exists.");
 
-  const merged: Item = { ...existing, ...changes };
+  const merged: Item = withoutEmptyPhoto({ ...existing, ...changes });
   merged.name = merged.name.trim();
   merged.code = merged.code.trim();
   const problem = checkItem(state, merged, itemId);
@@ -370,7 +404,14 @@ export function updateItem(
     ...state,
     items: state.items.map((i) => (i.id === itemId ? merged : i)),
   };
-  write(next);
+  // A new or replaced photo must really fit in storage; anything else
+  // (including removing a photo) saves as usual.
+  const newPhoto = changes.photo !== undefined && changes.photo !== existing.photo;
+  if (newPhoto) {
+    if (!writeOrRefuse(next)) return fail(state, PHOTO_TOO_LARGE);
+  } else {
+    write(next);
+  }
   return succeed<Item>(next, merged);
 }
 

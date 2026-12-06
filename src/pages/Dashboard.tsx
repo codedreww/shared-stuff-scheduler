@@ -13,6 +13,7 @@ import {
 import { BookingList } from "@/components/BookingRow";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { EmptyState } from "@/components/EmptyState";
+import { ItemLink, ItemName } from "@/components/ItemLink";
 import { PageHeader } from "@/components/PageHeader";
 import { StatTile } from "@/components/StatTile";
 import { StatusDot } from "@/components/StatusDot";
@@ -251,7 +252,13 @@ function TodayList(props: { bookings: Booking[]; kind: "pick-up" | "return"; emp
             <span className="min-w-0 flex-1">
               <span className="block truncate font-medium">{user?.name ?? "Someone"}</span>
               <span className="block truncate text-muted-foreground">
-                {item ? `${item.code} · ${item.name}` : "Removed item"}
+                {item ? (
+                  <ItemLink item={item}>
+                    <span className="font-mono text-xs">{item.code}</span> · <ItemName>{item.name}</ItemName>
+                  </ItemLink>
+                ) : (
+                  "Removed item"
+                )}
               </span>
             </span>
             <span className="shrink-0 font-medium tabular-nums">

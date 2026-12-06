@@ -11,6 +11,9 @@ import type { AppState, StoreResult } from "@/lib/store";
 
 export type Page = "dashboard" | "browse" | "bookings" | "items";
 
+/** The item whose details panel is open, and where the panel should start. */
+export type ItemDetail = { itemId: string; section: "top" | "availability" };
+
 export type AppContextValue = {
   state: AppState;
   currentUser: User;
@@ -21,6 +24,11 @@ export type AppContextValue = {
   browseCategoryId: string | null;
   /** Goes to Browse, filtered to one category when given. */
   openBrowse(categoryId?: string): void;
+  /** The open item details panel, or null. */
+  itemDetail: ItemDetail | null;
+  /** Opens the details panel for an item, from any page. "availability" starts at its next 7 days. */
+  openItem(itemId: string, section?: ItemDetail["section"]): void;
+  closeItem(): void;
   apply<T>(result: StoreResult<T>, successMessage?: string): boolean; // sets state, toasts, returns ok
   signOut(): void;
   resetDemo(): void;
@@ -56,6 +64,7 @@ export function useAppValue(options: {
 
   const [requested, setRequested] = useState<Page>(() => pageFromHash(isAdmin));
   const [browseCategoryId, setBrowseCategoryId] = useState<string | null>(null);
+  const [itemDetail, setItemDetail] = useState<ItemDetail | null>(null);
   // Someone who stops being an admin (another tab, a reset) leaves Manage items.
   const page: Page = requested === "items" && !isAdmin ? "dashboard" : requested;
 
@@ -94,6 +103,11 @@ export function useAppValue(options: {
     [setPage],
   );
 
+  const openItem = useCallback((itemId: string, section: ItemDetail["section"] = "top") => {
+    setItemDetail({ itemId, section });
+  }, []);
+  const closeItem = useCallback(() => setItemDetail(null), []);
+
   const apply = useCallback(
     <T,>(result: StoreResult<T>, successMessage?: string): boolean => {
       setState(result.state);
@@ -121,10 +135,27 @@ export function useAppValue(options: {
       setPage,
       browseCategoryId,
       openBrowse,
+      itemDetail,
+      openItem,
+      closeItem,
       apply,
       signOut,
       resetDemo,
     }),
-    [state, currentUser, isAdmin, page, setPage, browseCategoryId, openBrowse, apply, signOut, resetDemo],
+    [
+      state,
+      currentUser,
+      isAdmin,
+      page,
+      setPage,
+      browseCategoryId,
+      openBrowse,
+      itemDetail,
+      openItem,
+      closeItem,
+      apply,
+      signOut,
+      resetDemo,
+    ],
   );
 }

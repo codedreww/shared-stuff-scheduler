@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { barFor, draftRange, firstFreeDraft, rangeDays, shiftDate, slotAt } from "@/lib/timeline";
+import {
+  barFor,
+  draftRange,
+  firstFreeDraft,
+  isDayFree,
+  rangeDays,
+  shiftDate,
+  slotAt,
+} from "@/lib/timeline";
 
 const RANGE = "2026-12-07";
 
@@ -151,5 +159,21 @@ describe("shiftDate and rangeDays", () => {
       "2026-12-12",
     ]);
     expect(rangeDays("2026-12-29", 7).at(-1)).toBe("2027-01-04");
+  });
+});
+
+describe("isDayFree", () => {
+  const bookings = [
+    { id: "1", itemId: "a", userId: "u", start: "2026-12-08T17:00", end: "2026-12-09T07:00" },
+  ];
+
+  it("is false for each day a booking touches, overnight included", () => {
+    expect(isDayFree("a", "2026-12-08", bookings)).toBe(false);
+    expect(isDayFree("a", "2026-12-09", bookings)).toBe(false);
+  });
+
+  it("is true for other days and other items", () => {
+    expect(isDayFree("a", "2026-12-10", bookings)).toBe(true);
+    expect(isDayFree("b", "2026-12-08", bookings)).toBe(true);
   });
 });

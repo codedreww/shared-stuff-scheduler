@@ -327,3 +327,68 @@ describe("old data", () => {
     expect(data.has("shared-stuff-scheduler:v2")).toBe(true);
   });
 });
+
+describe("item photos", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const PHOTO = "data:image/jpeg;base64,QUJD";
+
+  it("saves, replaces and removes a photo", async () => {
+    const data = stubStorage(JSON.stringify(createSeedState(new Date())));
+    const fresh = await freshStore();
+    const other = "data:image/png;base64,QUI=";
+
+    expect(fresh.updateItem("v-01", { photo: PHOTO }, ADMIN).ok).toBe(true);
+    expect(data.get("shared-stuff-scheduler:v2")).toContain(PHOTO);
+    expect(fresh.updateItem("v-01", { photo: other }, ADMIN).ok).toBe(true);
+    expect(fresh.loadState().items.find((i) => i.id === "v-01")?.photo).toBe(other);
+
+    expect(fresh.updateItem("v-01", { photo: undefined }, ADMIN).ok).toBe(true);
+    const saved = fresh.loadState().items.find((i) => i.id === "v-01")!;
+    expect("photo" in saved).toBe(false);
+  });
+
+  it("refuses a photo that is not an image data URL", () => {
+    expect(updateItem("v-01", { photo: "https://example.com/van.jpg" }, ADMIN)).toMatchObject({
+      ok: false,
+      reason: "That photo can't be used. Choose another.",
+    });
+  });
+
+  it("refuses a photo that storage can't hold, and keeps nothing of it", async () => {
+    const data = stubStorage(JSON.stringify(createSeedState(new Date())), () => {
+      throw new Error("QuotaExceededError");
+    });
+    const fresh = await freshStore();
+
+    expect(fresh.updateItem("v-01", { photo: PHOTO }, ADMIN)).toMatchObject({
+      ok: false,
+      reason: fresh.PHOTO_TOO_LARGE,
+    });
+    expect(fresh.loadState().items.find((i) => i.id === "v-01")?.photo).toBeUndefined();
+    expect(data.get("shared-stuff-scheduler:v2")).not.toContain(PHOTO);
+
+    const added = fresh.addItem(
+      { code: "X-01", name: "Thing", categoryId: "vehicles", description: "", location: "", status: "active", photo: PHOTO },
+      ADMIN,
+    );
+    expect(added).toMatchObject({ ok: false, reason: fresh.PHOTO_TOO_LARGE });
+    expect(fresh.loadState().items.some((i) => i.code === "X-01")).toBe(false);
+  });
+
+  it("re-seeds when a saved photo is not an image data URL", async () => {
+    const saved = createSeedState(new Date());
+    const items = saved.items.map((i) => (i.id === "v-01" ? { ...i, photo: "javascript:alert(1)" } : i));
+    stubStorage(JSON.stringify({ ...saved, items }));
+    const fresh = await freshStore();
+    expect(fresh.loadState().items.find((i) => i.id === "v-01")?.photo).toBeUndefined();
+  });
+
+  it("keeps a valid saved photo", async () => {
+    const saved = createSeedState(new Date());
+    const items = saved.items.map((i) => (i.id === "v-01" ? { ...i, photo: PHOTO } : i));
+    stubStorage(JSON.stringify({ ...saved, items }));
+    const fresh = await freshStore();
+    expect(fresh.loadState().items.find((i) => i.id === "v-01")?.photo).toBe(PHOTO);
+  });
+});

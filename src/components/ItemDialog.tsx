@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type JSX, type ReactNode } from "react";
-import { Plus } from "lucide-react";
+import { ImagePlus, Plus } from "lucide-react";
 
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,7 @@ import {
   type ItemField,
 } from "@/lib/catalogue";
 import { CATEGORY_COLORS, solidColorClasses } from "@/lib/colors";
+import { resizePhoto } from "@/lib/photo-resize";
 import { addCategory, addItem, updateItem } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
@@ -96,6 +97,7 @@ function ItemForm(props: { target: ItemDialogTarget; onDone(): void }) {
     newName: `${baseId}-new-category`,
     description: `${baseId}-description`,
     location: `${baseId}-location`,
+    photo: `${baseId}-photo`,
   };
 
   const existing: Item | undefined = target.itemId
@@ -123,7 +125,12 @@ function ItemForm(props: { target: ItemDialogTarget; onDone(): void }) {
   const [newColor, setNewColor] = useState<CategoryColor>("green");
   const [description, setDescription] = useState(existing?.description ?? "");
   const [location, setLocation] = useState(existing?.location ?? "");
+  const [photo, setPhoto] = useState<string | undefined>(existing?.photo);
+  // True while a chosen file is being resized; Save waits for it.
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<ItemField, string>>>({});
+  const fileRef = useRef<HTMLInputElement>(null);
+  const photoButtonRef = useRef<HTMLButtonElement>(null);
 
   const nameRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
@@ -149,9 +156,21 @@ function ItemForm(props: { target: ItemDialogTarget; onDone(): void }) {
     if (next.name) nameRef.current?.focus();
     else if (next.category) (creatingCategory ? newNameRef : categoryRef).current?.focus();
     else if (next.code) codeRef.current?.focus();
+    else if (next.photo) photoButtonRef.current?.focus();
+  }
+
+  async function choosePhoto(file: File | undefined) {
+    if (!file) return;
+    setPhotoBusy(true);
+    setErrors((e) => ({ ...e, photo: undefined }));
+    const result = await resizePhoto(file);
+    setPhotoBusy(false);
+    if (result.ok) setPhoto(result.dataUrl);
+    else setErrors((e) => ({ ...e, photo: result.reason }));
   }
 
   function save() {
+    if (photoBusy) return;
     // Check the item's own fields first, so a refused item never leaves a
     // half-made category behind.
     if (creatingCategory && (!name.trim() || !code.trim())) {
@@ -182,6 +201,7 @@ function ItemForm(props: { target: ItemDialogTarget; onDone(): void }) {
       categoryId: finalCategoryId,
       description: description.trim(),
       location: location.trim(),
+      photo,
     };
     const result = existing
       ? updateItem(existing.id, input, currentUser.id)
@@ -384,11 +404,78 @@ function ItemForm(props: { target: ItemDialogTarget; onDone(): void }) {
           />
         </Field>
 
+        <Field
+          label="Photo"
+          labelId={ids.photo}
+          optional
+          error={errors.photo}
+          hint={photoBusy ? "Preparing photo…" : "It's resized to fit before it's saved in this browser."}
+        >
+          <div className="flex items-center gap-3">
+            {photo ? (
+              <img
+                src={photo}
+                alt={`Photo of ${name.trim() || "this item"}`}
+                className="size-20 shrink-0 rounded-lg object-cover ring-1 ring-foreground/10"
+              />
+            ) : (
+              <span
+                aria-hidden="true"
+                className="flex size-20 shrink-0 items-center justify-center rounded-lg border border-dashed bg-muted/40 text-muted-foreground"
+              >
+                <ImagePlus className="size-6" />
+              </span>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                ref={photoButtonRef}
+                type="button"
+                variant="outline"
+                disabled={photoBusy}
+                aria-describedby={errors.photo ? `${ids.photo}-error` : `${ids.photo}-hint`}
+                onClick={() => fileRef.current?.click()}
+              >
+                {photo ? "Replace photo" : "Choose photo"}
+              </Button>
+              {photo && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={photoBusy}
+                  onClick={() => {
+                    setPhoto(undefined);
+                    setErrors((e) => ({ ...e, photo: undefined }));
+                    photoButtonRef.current?.focus();
+                  }}
+                >
+                  Remove photo
+                </Button>
+              )}
+            </div>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              tabIndex={-1}
+              aria-hidden="true"
+              className="sr-only"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                // Clear it, so choosing the same file again still fires.
+                event.target.value = "";
+                void choosePhoto(file);
+              }}
+            />
+          </div>
+        </Field>
+
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onDone}>
             Close
           </Button>
-          <Button type="submit">{editing ? "Save changes" : "Add item"}</Button>
+          <Button type="submit" disabled={photoBusy}>
+            {editing ? "Save changes" : "Add item"}
+          </Button>
         </DialogFooter>
       </form>
     </>

@@ -16,6 +16,7 @@ import {
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { EmptyState } from "@/components/EmptyState";
 import { ItemDialog, type ItemDialogTarget } from "@/components/ItemDialog";
+import { ItemLink, ItemName, ItemThumb } from "@/components/ItemLink";
 import { PageHeader } from "@/components/PageHeader";
 import { StatusBadge } from "@/components/StatusDot";
 import {
@@ -39,7 +40,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { useApp } from "@/lib/app-context";
 import { bookingPhase } from "@/lib/booking";
-import type { Item } from "@/lib/booking";
+import type { Category, Item } from "@/lib/booking";
 import { groupItems, outOfServiceImpact } from "@/lib/catalogue";
 import { deleteItem, updateItem } from "@/lib/store";
 import { liveBookingCount } from "@/lib/summary";
@@ -202,10 +203,10 @@ export function ManageItems() {
                 </p>
               ) : (
                 <>
-                  <ItemTable items={items} live={live} actions={actions} />
+                  <ItemTable items={items} category={category} live={live} actions={actions} />
                   <ul className="grid gap-3 sm:grid-cols-2 md:hidden">
                     {items.map((item) => (
-                      <ItemCardRow key={item.id} item={item} live={live(item)} actions={actions} />
+                      <ItemCardRow key={item.id} item={item} category={category} live={live(item)} actions={actions} />
                     ))}
                   </ul>
                 </>
@@ -280,7 +281,7 @@ type RowActions = {
 };
 
 /** md and up: one table per category. */
-function ItemTable(props: { items: Item[]; live(item: Item): number; actions: RowActions }) {
+function ItemTable(props: { items: Item[]; category: Category; live(item: Item): number; actions: RowActions }) {
   return (
     <div className="hidden overflow-hidden rounded-xl border bg-card shadow-xs md:block">
       <table className="w-full table-fixed text-sm">
@@ -304,13 +305,20 @@ function ItemTable(props: { items: Item[]; live(item: Item): number; actions: Ro
             return (
               <tr key={item.id} className={cn(item.status !== "active" && "bg-muted/30")}>
                 <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{item.code}</td>
-                <td className="px-4 py-3">
-                  <p className="truncate font-medium">{item.name}</p>
-                  {item.description && (
-                    <p className="truncate text-xs text-muted-foreground" title={item.description}>
-                      {item.description}
-                    </p>
-                  )}
+                <td className="px-4 py-2.5">
+                  <ItemLink item={item} className="flex w-full items-center gap-3">
+                    <ItemThumb item={item} category={props.category} className="size-9" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">
+                        <ItemName className="font-medium">{item.name}</ItemName>
+                      </span>
+                      {item.description && (
+                        <span className="block truncate text-xs text-muted-foreground" title={item.description}>
+                          {item.description}
+                        </span>
+                      )}
+                    </span>
+                  </ItemLink>
                 </td>
                 <td className="truncate px-4 py-3 text-muted-foreground" title={item.location}>
                   {item.location || "—"}
@@ -334,7 +342,7 @@ function ItemTable(props: { items: Item[]; live(item: Item): number; actions: Ro
 }
 
 /** Below md: one card per item. */
-function ItemCardRow(props: { item: Item; live: number; actions: RowActions }) {
+function ItemCardRow(props: { item: Item; category: Category; live: number; actions: RowActions }) {
   const { item, live } = props;
   return (
     <li
@@ -344,15 +352,18 @@ function ItemCardRow(props: { item: Item; live: number; actions: RowActions }) {
       )}
     >
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h3 className="font-medium leading-snug">{item.name}</h3>
-          {item.location && (
-            <p className="mt-0.5 flex items-center gap-1 text-sm text-muted-foreground">
-              <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">{item.location}</span>
-            </p>
-          )}
-        </div>
+        <ItemLink item={item} className="flex min-w-0 flex-1 items-start gap-3">
+          <ItemThumb item={item} category={props.category} className="size-11" />
+          <span className="min-w-0 flex-1">
+            <ItemName className="font-medium leading-snug">{item.name}</ItemName>
+            {item.location && (
+              <span className="mt-0.5 flex items-center gap-1 text-sm text-muted-foreground">
+                <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">{item.location}</span>
+              </span>
+            )}
+          </span>
+        </ItemLink>
         <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
           {item.code}
         </span>
