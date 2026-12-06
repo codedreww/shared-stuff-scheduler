@@ -226,7 +226,7 @@ export function TimelineRow(props: {
   );
 }
 
-/** One booking as a bar. Hover or click shows the details; your own upcoming ones can be edited. */
+/** One booking as a bar. Hover or click shows the details; your own can be edited (once out, only the return). */
 function BookingBar(props: { booking: Booking; item: Item; ctx: RowContext }) {
   const { booking, item, ctx } = props;
   const [open, setOpen] = useState(false);
@@ -239,7 +239,8 @@ function BookingBar(props: { booking: Booking; item: Item; ctx: RowContext }) {
   const user = ctx.users.get(booking.userId);
   const name = mine ? "You" : (user?.name ?? "Someone");
   const phase = bookingPhase(booking, ctx.now);
-  const editable = mine && phase === "upcoming";
+  // Your own booking can be changed until it ends; once out, only its return.
+  const editable = mine && phase !== "past";
   const cancellable = (mine || ctx.isAdmin) && phase !== "past";
   const range = formatRange(booking.start, booking.end);
   const outOfService = item.status !== "active";
@@ -318,9 +319,7 @@ function BookingBar(props: { booking: Booking; item: Item; ctx: RowContext }) {
           </p>
         )}
         {mine && phase === "active" && (
-          <p className="text-xs text-muted-foreground">
-            It's already been picked up, so the times can't be changed.
-          </p>
+          <p className="text-xs text-muted-foreground">Already picked up. You can change the return.</p>
         )}
         {!mine && !ctx.isAdmin && (
           <p className="text-xs text-muted-foreground">Only {name} can change this booking.</p>
@@ -329,7 +328,7 @@ function BookingBar(props: { booking: Booking; item: Item; ctx: RowContext }) {
           <div className="flex flex-wrap gap-2">
             {editable && (
               <Button variant="outline" size="sm" onClick={edit}>
-                Edit booking
+                {phase === "active" ? "Change return" : "Edit booking"}
               </Button>
             )}
             {cancellable && (

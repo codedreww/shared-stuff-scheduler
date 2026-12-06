@@ -34,17 +34,20 @@ import {
 } from "@/components/ui/select";
 import { useApp } from "@/lib/app-context";
 import {
+  bookingPhase,
   freeAlternatives,
   keepDuration,
+  mergedRange,
   nights,
   parseSlotKey,
   toDateKey,
   toSlotKey,
   validateBooking,
+  validateReturnChange,
 } from "@/lib/booking";
 import type { Booking, Item } from "@/lib/booking";
 import { addBooking, cancelBooking, updateBooking } from "@/lib/store";
-import { formatNights, formatRange, formatSlot } from "@/lib/format";
+import { formatNights, formatRange, formatSlot, formatSpan } from "@/lib/format";
 import { draftRange } from "@/lib/timeline";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
@@ -102,7 +105,9 @@ export function BookingDialog(props: {
 type Status =
   | { kind: "ok"; text: string }
   | { kind: "info"; text: string }
-  | { kind: "problem"; text: string; alternatives: Item[] };
+  | { kind: "problem"; text: string; alternatives: Item[] }
+  /** The times run straight on from your own booking: offer to extend that one instead. */
+  | { kind: "extend"; text: string; target: Booking; range: { start: string; end: string } };
 
 function BookingForm(props: { draft: BookingDraft; onDone(): void; onBooked?(): void }) {
   const { draft, onDone, onBooked } = props;
@@ -115,6 +120,8 @@ function BookingForm(props: { draft: BookingDraft; onDone(): void; onBooked?(): 
     ? state.bookings.find((b) => b.id === draft.bookingId)
     : undefined;
   const editing = draft.bookingId !== undefined;
+  // Already out with you: only the return can change.
+  const pickedUp = existing !== undefined && bookingPhase(existing, now) === "active";
 
   // Initial values: the booking being edited, else the draft, else the next
   // usual slot from today.
@@ -149,11 +156,14 @@ function BookingForm(props: { draft: BookingDraft; onDone(): void; onBooked?(): 
     if (!item) return { kind: "info", text: "Choose an item to see if it's free." };
 
     const request = { itemId, userId: currentUser.id, start, end };
-    const check = validateBooking(request, state.bookings, state.items, now, ignoreId);
+    const check = pickedUp
+      ? validateReturnChange(existing, end, state.bookings, state.items, now)
+      : validateBooking(request, state.bookings, state.items, now, ignoreId);
     if (check.ok) {
       const length = formatNights(nights(start, end));
       return { kind: "ok", text: `Available · ${length} · ${formatRange(start, end)}` };
     }
+    if (check.adjoining && !editing) return describeExtension(check.adjoining, item);
 
     const alternatives =
       check.conflict || item.status !== "active"
@@ -167,6 +177,32 @@ function BookingForm(props: { draft: BookingDraft; onDone(): void; onBooked?(): 
     if (check.conflict) text = `${describeConflict(check.conflict, start)} ${nextStep}`;
     if (item.status !== "active") text = `This item is out of service. ${alternatives.length ? "Switch to a free item." : nextStep}`;
     return { kind: "problem", text, alternatives };
+  }
+
+  /**
+   * The request runs straight on from your own booking `target`. Offer to
+   * extend that one to cover both, or say why it can't be.
+   */
+  function describeExtension(target: Booking, item: Item): Status {
+    const range = mergedRange(target, { start, end }, now);
+    const check =
+      bookingPhase(target, now) === "active"
+        ? validateReturnChange(target, range.end, state.bookings, state.items, now)
+        : validateBooking({ ...target, ...range }, state.bookings, state.items, now, target.id);
+    const have = `You already have the ${item.name} from ${formatSpan(target.start, target.end)}.`;
+    const to =
+      range.end !== target.end
+        ? `to ${formatSlot(range.end)}`
+        : `to start at ${formatSlot(range.start)}`;
+    if (check.ok) {
+      return { kind: "extend", text: `${have} Extend that booking ${to} instead?`, target, range };
+    }
+    const why = check.conflict ? describeConflict(check.conflict, range.start) : check.reason;
+    return {
+      kind: "problem",
+      text: `${have} Extending it ${to} isn't possible: ${why} Choose other times.`,
+      alternatives: [],
+    };
   }
 
   function describeConflict(conflict: Booking, wantedStart: string): string {
@@ -195,18 +231,42 @@ function BookingForm(props: { draft: BookingDraft; onDone(): void; onBooked?(): 
   }
 
   function save() {
+    if (status.kind === "extend") {
+      extend(status.target, status.range);
+      return;
+    }
     if (status.kind !== "ok") {
       setNudged(true);
       return;
     }
-    const changes = { itemId, start, end };
+    // Once picked up, only the return is sent; the rest stays as it was.
+    const changes = pickedUp ? { itemId: existing.itemId, start: existing.start, end } : { itemId, start, end };
     const result = draft.bookingId
       ? updateBooking(draft.bookingId, currentUser.id, changes)
       : addBooking({ ...changes, userId: currentUser.id });
     const itemName = state.items.find((i) => i.id === itemId)?.name ?? "Item";
-    const message = `${itemName} ${draft.bookingId ? "booking updated" : "booked"}: ${formatRange(start, end)}`;
+    const message = pickedUp
+      ? `${itemName} now due back ${formatSlot(end)}`
+      : `${itemName} ${draft.bookingId ? "booking updated" : "booked"}: ${formatRange(start, end)}`;
     if (apply(result, message)) {
       if (!draft.bookingId) onBooked?.();
+      setFrozen(status);
+      onDone();
+    } else if (!result.ok) {
+      setSaveError(result.reason);
+    }
+  }
+
+  /** Moves your existing booking to cover both its own times and the requested ones. */
+  function extend(target: Booking, range: { start: string; end: string }) {
+    const result = updateBooking(target.id, currentUser.id, { itemId: target.itemId, ...range });
+    const itemName = state.items.find((i) => i.id === target.itemId)?.name ?? "Item";
+    const message =
+      range.end !== target.end
+        ? `${itemName} extended to ${formatSlot(range.end)}`
+        : `${itemName} extended to start at ${formatSlot(range.start)}`;
+    if (apply(result, message)) {
+      onBooked?.();
       setFrozen(status);
       onDone();
     } else if (!result.ok) {
@@ -234,11 +294,13 @@ function BookingForm(props: { draft: BookingDraft; onDone(): void; onBooked?(): 
   return (
     <>
       <DialogHeader className="pr-8">
-        <DialogTitle>{editing ? "Edit booking" : "Book an item"}</DialogTitle>
+        <DialogTitle>{pickedUp ? "Change return" : editing ? "Edit booking" : "Book an item"}</DialogTitle>
         <DialogDescription>
-          {editing
-            ? "Move the dates or switch to another item. Pick-up and return are on the hour, 07:00 to 19:00."
-            : "Choose an item and when you'll pick it up and bring it back. The desk is open 07:00 to 19:00."}
+          {pickedUp
+            ? "It's out with you now. Choose when you'll bring it back, on the hour from 07:00 to 19:00."
+            : editing
+              ? "Move the dates or switch to another item. Pick-up and return are on the hour, 07:00 to 19:00."
+              : "Choose an item and when you'll pick it up and bring it back. The desk is open 07:00 to 19:00."}
         </DialogDescription>
       </DialogHeader>
 
@@ -255,6 +317,7 @@ function BookingForm(props: { draft: BookingDraft; onDone(): void; onBooked?(): 
             labelId={itemLabelId}
             value={itemId}
             invalid={itemMissing}
+            disabled={pickedUp}
             onChange={(id) => {
               setItemId(id);
               setSaveError(null);
@@ -268,13 +331,16 @@ function BookingForm(props: { draft: BookingDraft; onDone(): void; onBooked?(): 
             date={startParts.date}
             hour={startParts.hour}
             minDate={today}
+            disabled={pickedUp}
+            hint={pickedUp ? "Already picked up. You can change the return." : undefined}
             onChange={changeStart}
           />
           <DateTimeField
             label="Return"
             date={endParts.date}
             hour={endParts.hour}
-            minDate={startParts.date < today ? startParts.date : today}
+            // Even for a booking already out, the return can only move to today or later.
+            minDate={today}
             onChange={changeEnd}
           />
         </div>
@@ -285,8 +351,9 @@ function BookingForm(props: { draft: BookingDraft; onDone(): void; onBooked?(): 
             "rounded-lg border px-3 py-2.5 text-sm",
             shownKind === "ok" && "border-status-free/40 bg-status-free-soft text-foreground",
             shownKind === "info" && "bg-muted/50 text-muted-foreground",
+            shownKind === "extend" && "border-brand/35 bg-brand-soft text-foreground",
             shownKind === "problem" && "border-destructive/30 bg-destructive/5 text-foreground",
-            nudged && shownKind !== "ok" && "ring-2 ring-destructive/30",
+            nudged && (shownKind === "problem" || shownKind === "info") && "ring-2 ring-destructive/30",
           )}
         >
           <p className="flex items-start gap-2">
@@ -294,11 +361,12 @@ function BookingForm(props: { draft: BookingDraft; onDone(): void; onBooked?(): 
               <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-status-free-text" aria-hidden="true" />
             )}
             {shownKind === "info" && <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />}
+            {shownKind === "extend" && <Info className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden="true" />}
             {shownKind === "problem" && (
               <AlertCircle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
             )}
             <span>
-              {nudged && shownKind !== "ok" && (
+              {nudged && shownKind !== "ok" && shownKind !== "extend" && (
                 <span className="font-medium">{"Can't save yet. "}</span>
               )}
               {shownText}
@@ -346,7 +414,9 @@ function BookingForm(props: { draft: BookingDraft; onDone(): void; onBooked?(): 
           <Button type="button" variant="outline" onClick={onDone}>
             Close
           </Button>
-          <Button ref={saveRef} type="submit">{editing ? "Save changes" : "Book item"}</Button>
+          <Button ref={saveRef} type="submit">
+            {status.kind === "extend" ? "Extend booking" : editing ? "Save changes" : "Book item"}
+          </Button>
         </DialogFooter>
       </form>
 
@@ -377,6 +447,7 @@ function ItemSelect(props: {
   labelId: string;
   value: string;
   invalid: boolean;
+  disabled?: boolean;
   onChange(itemId: string): void;
 }) {
   const { state } = useApp();
@@ -388,6 +459,7 @@ function ItemSelect(props: {
     <Select
       items={options}
       value={props.value || null}
+      disabled={props.disabled}
       onValueChange={(value) => {
         if (typeof value === "string") props.onChange(value);
       }}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentProps } from "react";
+import { useEffect, useId, useRef, useState, type ComponentProps } from "react";
 import { format } from "date-fns";
 import { CalendarDays } from "lucide-react";
 
@@ -29,9 +29,14 @@ export function DateTimeField(props: {
   hour: number;
   minDate: string;
   invalid?: boolean;
+  /** Shows the value but stops it being changed, e.g. a pick-up that has passed. */
+  disabled?: boolean;
+  /** A short note under the controls. */
+  hint?: string;
   onChange(date: string, hour: number): void;
 }) {
-  const { label, date, hour, minDate, invalid, onChange } = props;
+  const { label, date, hour, minDate, invalid, disabled, hint, onChange } = props;
+  const hintId = useId();
   const [calendarOpen, setCalendarOpen] = useState(false);
   const calendarRef = useRef<HTMLDivElement>(null);
   const selected = dateKeyToDate(date);
@@ -47,6 +52,8 @@ export function DateTimeField(props: {
                 variant="outline"
                 aria-label={`${label} date, ${formatDay(date)}`}
                 aria-invalid={invalid || undefined}
+                aria-describedby={hint ? hintId : undefined}
+                disabled={disabled}
                 className="h-9 min-w-0 flex-1 justify-start gap-2 px-3 font-normal"
               />
             }
@@ -83,6 +90,7 @@ export function DateTimeField(props: {
         <Select
           items={HOUR_ITEMS}
           value={hour}
+          disabled={disabled}
           onValueChange={(value) => {
             if (typeof value === "number") onChange(date, value);
           }}
@@ -90,6 +98,7 @@ export function DateTimeField(props: {
           <SelectTrigger
             aria-label={`${label} time`}
             aria-invalid={invalid || undefined}
+            aria-describedby={hint ? hintId : undefined}
             className={cn("h-9 w-24 shrink-0 tabular-nums data-[size=default]:h-9")}
           >
             <SelectValue />
@@ -103,6 +112,11 @@ export function DateTimeField(props: {
           </SelectContent>
         </Select>
       </div>
+      {hint && (
+        <p id={hintId} className="text-xs text-muted-foreground">
+          {hint}
+        </p>
+      )}
     </fieldset>
   );
 }

@@ -1,7 +1,7 @@
 // Storage layer. The only file that touches localStorage.
 
 import { createSeedState } from "@/data/seed";
-import { bookingPhase, validateBooking } from "@/lib/booking";
+import { bookingPhase, validateBooking, validateReturnChange } from "@/lib/booking";
 import { isPhotoDataUrl } from "@/lib/photo";
 import type {
   Booking,
@@ -26,7 +26,13 @@ export type AppState = {
 /** Success carries `value` when the operation produces one (T given). */
 export type StoreResult<T = undefined> =
   | ({ ok: true; state: AppState } & (T extends undefined ? {} : { value: T }))
-  | { ok: false; state: AppState; reason: string };
+  | {
+      ok: false;
+      state: AppState;
+      reason: string;
+      /** Set when refused because it runs on from your own booking, which should be extended instead. */
+      adjoining?: Booking;
+    };
 
 /** The fields of an item that the admin fills in. */
 export type ItemInput = Omit<Item, "id">;
@@ -274,7 +280,7 @@ export function addBooking(request: BookingRequest): StoreResult<Booking> {
     return fail(state, "That person no longer exists.");
   }
   const check = validateBooking(request, state.bookings, state.items, new Date());
-  if (!check.ok) return fail(state, check.reason);
+  if (!check.ok) return { ...fail(state, check.reason), adjoining: check.adjoining };
 
   const booking: Booking = { ...request, id: crypto.randomUUID() };
   const next = { ...state, bookings: [...state.bookings, booking] };
@@ -282,7 +288,14 @@ export function addBooking(request: BookingRequest): StoreResult<Booking> {
   return succeed<Booking>(next, booking);
 }
 
-/** Changes the item or times of a booking. Owner only, and only before it starts. */
+export const PICKED_UP =
+  "This booking has already been picked up, so only the return can change.";
+
+/**
+ * Changes a booking. Owner only. Before pick-up, the item and both times can
+ * change; once it is out, only the return can, and it must stay later than
+ * now. A booking that has ended can't be changed.
+ */
 export function updateBooking(
   bookingId: string,
   actorId: string,
@@ -296,16 +309,18 @@ export function updateBooking(
   if (existing.userId !== actorId) {
     return fail(state, "You can only change your own bookings.");
   }
-  if (bookingPhase(existing, now) !== "upcoming") {
-    return fail(
-      state,
-      "A booking that has started can't be changed. Cancel it instead.",
-    );
+  const phase = bookingPhase(existing, now);
+  if (phase === "past") return fail(state, "A booking that has ended can't be changed.");
+  if (phase === "active" && (changes.itemId !== existing.itemId || changes.start !== existing.start)) {
+    return fail(state, PICKED_UP);
   }
 
   const updated: Booking = { ...existing, ...changes };
-  const check = validateBooking(updated, state.bookings, state.items, now, bookingId);
-  if (!check.ok) return fail(state, check.reason);
+  const check =
+    phase === "active"
+      ? validateReturnChange(existing, changes.end, state.bookings, state.items, now)
+      : validateBooking(updated, state.bookings, state.items, now, bookingId);
+  if (!check.ok) return { ...fail(state, check.reason), adjoining: check.adjoining };
 
   const next = {
     ...state,

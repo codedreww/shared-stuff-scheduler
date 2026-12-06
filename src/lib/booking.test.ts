@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  ADJOINING_REASON,
   bookingPhase,
+  findAdjoiningOwn,
   findConflict,
+  mergedRange,
   isItemFree,
   nights,
   nowSlotKey,
@@ -11,6 +14,7 @@ import {
   toDateKey,
   toSlotKey,
   validateBooking,
+  validateReturnChange,
 } from "@/lib/booking";
 import type { Booking, Item } from "@/lib/booking";
 
@@ -251,5 +255,102 @@ describe("nights", () => {
   it("counts calendar days between the dates", () => {
     expect(nights("2026-12-08T14:00", "2026-12-10T10:00")).toBe(2);
     expect(nights("2026-12-08T09:00", "2026-12-08T17:00")).toBe(0);
+  });
+});
+
+describe("findAdjoiningOwn", () => {
+  // Mine, Tue 8 Dec 15:00 to 17:00.
+  const mine = booking("2026-12-08T15:00", "2026-12-08T17:00", { id: "mine" });
+  const request = (start: string, end: string, extra: Partial<Booking> = {}) => ({
+    itemId: "van",
+    userId: "u1",
+    start,
+    end,
+    ...extra,
+  });
+
+  it("finds my booking that ends when the request starts", () => {
+    expect(findAdjoiningOwn(request("2026-12-08T17:00", "2026-12-08T19:00"), [mine])).toBe(mine);
+  });
+
+  it("finds my booking that starts when the request ends", () => {
+    expect(findAdjoiningOwn(request("2026-12-08T09:00", "2026-12-08T15:00"), [mine])).toBe(mine);
+  });
+
+  it("ignores other people, other items, gaps and the booking being edited", () => {
+    const later = request("2026-12-08T17:00", "2026-12-08T19:00");
+    expect(findAdjoiningOwn({ ...later, userId: "u2" }, [mine])).toBeUndefined();
+    expect(findAdjoiningOwn({ ...later, itemId: "old" }, [mine])).toBeUndefined();
+    expect(findAdjoiningOwn(request("2026-12-08T18:00", "2026-12-08T19:00"), [mine])).toBeUndefined();
+    expect(findAdjoiningOwn(later, [mine], "mine")).toBeUndefined();
+  });
+});
+
+describe("validateBooking and back-to-back bookings", () => {
+  const mine = booking("2026-12-08T15:00", "2026-12-08T17:00", { id: "mine" });
+
+  it("refuses my own back-to-back booking and names the one to extend", () => {
+    const request = { itemId: "van", userId: "u1", start: "2026-12-08T17:00", end: "2026-12-08T19:00" };
+    expect(validateBooking(request, [mine], items, now)).toEqual({
+      ok: false,
+      reason: ADJOINING_REASON,
+      adjoining: mine,
+    });
+  });
+
+  it("still allows someone else to book straight after me", () => {
+    const request = { itemId: "van", userId: "u2", start: "2026-12-08T17:00", end: "2026-12-08T19:00" };
+    expect(validateBooking(request, [mine], items, now)).toEqual({ ok: true });
+  });
+});
+
+describe("mergedRange", () => {
+  it("runs from the earliest pick-up to the latest return", () => {
+    const upcoming = { start: "2026-12-08T15:00", end: "2026-12-08T17:00" };
+    expect(mergedRange(upcoming, { start: "2026-12-08T17:00", end: "2026-12-08T19:00" }, now)).toEqual({
+      start: "2026-12-08T15:00",
+      end: "2026-12-08T19:00",
+    });
+    expect(mergedRange(upcoming, { start: "2026-12-08T09:00", end: "2026-12-08T15:00" }, now)).toEqual({
+      start: "2026-12-08T09:00",
+      end: "2026-12-08T17:00",
+    });
+  });
+
+  it("keeps the pick-up of a booking that is already out", () => {
+    const out = { start: "2026-12-07T07:00", end: "2026-12-07T17:00" };
+    expect(mergedRange(out, { start: "2026-12-07T17:00", end: "2026-12-07T19:00" }, now)).toEqual({
+      start: "2026-12-07T07:00",
+      end: "2026-12-07T19:00",
+    });
+  });
+});
+
+describe("validateReturnChange", () => {
+  // Out now: picked up at 07:00 today, back at 17:00.
+  const out = booking("2026-12-07T07:00", "2026-12-07T17:00", { id: "out" });
+
+  it("accepts a later return even though the pick-up has passed", () => {
+    expect(validateReturnChange(out, "2026-12-08T17:00", [out], items, now)).toEqual({ ok: true });
+  });
+
+  it("refuses a return that is not later than now", () => {
+    expect(validateReturnChange(out, "2026-12-07T08:00", [out], items, now)).toMatchObject({
+      ok: false,
+      reason: "The return must be later than now.",
+    });
+  });
+
+  it("still applies the clash, desk-hours and 14-day rules", () => {
+    const next = booking("2026-12-08T09:00", "2026-12-09T09:00", { id: "next", userId: "u2" });
+    expect(validateReturnChange(out, "2026-12-08T12:00", [out, next], items, now)).toMatchObject({
+      ok: false,
+      conflict: next,
+    });
+    expect(validateReturnChange(out, "2026-12-07T20:00", [out], items, now)).toMatchObject({ ok: false });
+    expect(validateReturnChange(out, "2026-12-21T09:00", [out], items, now)).toMatchObject({
+      ok: false,
+      reason: "A booking can be 14 days at most.",
+    });
   });
 });

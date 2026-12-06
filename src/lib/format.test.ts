@@ -8,6 +8,7 @@ import {
   formatRange,
   formatShortSlot,
   formatSlot,
+  formatSpan,
   formatWeekRange,
   initials,
 } from "@/lib/format";
@@ -80,5 +81,15 @@ describe("formatWeekRange", () => {
   });
   it("names both years across a year boundary", () => {
     expect(formatWeekRange("2026-12-28")).toBe("28 Dec 2026 – 3 Jan 2027");
+  });
+});
+
+describe("formatSpan", () => {
+  it("leaves out the date of a return on the same day", () => {
+    expect(formatSpan("2026-12-06T15:00", "2026-12-06T17:00")).toBe("Sun 6 Dec 15:00 to 17:00");
+  });
+
+  it("writes both dates when the return is on another day", () => {
+    expect(formatSpan("2026-12-06T15:00", "2026-12-07T09:00")).toBe("Sun 6 Dec 15:00 to Mon 7 Dec 09:00");
   });
 });

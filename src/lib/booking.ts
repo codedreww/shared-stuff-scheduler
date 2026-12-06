@@ -45,7 +45,18 @@ export type BookingRequest = Omit<Booking, "id">;
 
 export type ValidationResult =
   | { ok: true }
-  | { ok: false; reason: string; conflict?: Booking };
+  | {
+      ok: false;
+      reason: string;
+      /** The other booking the request clashes with. */
+      conflict?: Booking;
+      /** Your own booking on this item that the request runs straight on from or into. */
+      adjoining?: Booking;
+    };
+
+/** Why a request that touches one of your own bookings on the same item is refused. */
+export const ADJOINING_REASON =
+  "You already have this item right before or after. Extend that booking instead.";
 
 /** Pick-up and return both happen on the hour, from 7:00 to 19:00. */
 export const OPEN_HOUR = 7;
@@ -141,6 +152,44 @@ export function isItemFree(
 }
 
 /**
+ * The same person's booking on the same item that ends exactly when the
+ * request starts, or starts exactly when it ends: two loans that would run
+ * straight into each other and should be one. Pass `ignoreId` when editing.
+ *
+ * Past bookings never match a valid request: a request starts in the future,
+ * so a booking ending at that moment has not ended yet.
+ */
+export function findAdjoiningOwn(
+  request: BookingRequest,
+  bookings: Booking[],
+  ignoreId?: string,
+): Booking | undefined {
+  return bookings.find(
+    (b) =>
+      b.id !== ignoreId &&
+      b.userId === request.userId &&
+      b.itemId === request.itemId &&
+      (b.end === request.start || b.start === request.end),
+  );
+}
+
+/**
+ * The range that covers both your existing booking and a request that runs
+ * on from it: earliest pick-up to latest return. A booking that is already
+ * out keeps its pick-up, since that can no longer change.
+ */
+export function mergedRange(
+  existing: Pick<Booking, "start" | "end">,
+  request: Pick<Booking, "start" | "end">,
+  now: Date,
+): { start: string; end: string } {
+  const started = bookingPhase(existing, now) !== "upcoming";
+  const start = started || existing.start <= request.start ? existing.start : request.start;
+  const end = existing.end >= request.end ? existing.end : request.end;
+  return { start, end };
+}
+
+/**
  * Checks a request against every rule. Call this right before saving,
  * with the freshest list of bookings.
  */
@@ -150,6 +199,32 @@ export function validateBooking(
   items: Item[],
   now: Date,
   ignoreId?: string,
+): ValidationResult {
+  return checkRules(request, bookings, items, now, ignoreId, false);
+}
+
+/**
+ * Checks a new return for a booking that is already out. The pick-up stays
+ * as it was (it is in the past, which is fine here); the new return must be
+ * later than now, and every other rule still applies to the whole loan.
+ */
+export function validateReturnChange(
+  existing: Booking,
+  end: string,
+  bookings: Booking[],
+  items: Item[],
+  now: Date,
+): ValidationResult {
+  return checkRules({ ...existing, end }, bookings, items, now, existing.id, true);
+}
+
+function checkRules(
+  request: BookingRequest,
+  bookings: Booking[],
+  items: Item[],
+  now: Date,
+  ignoreId: string | undefined,
+  started: boolean,
 ): ValidationResult {
   const { start, end } = request;
 
@@ -174,8 +249,11 @@ export function validateBooking(
     return { ok: false, reason: `A booking can be ${MAX_DAYS} days at most.` };
   }
 
-  if (start <= nowSlotKey(now)) {
-    return { ok: false, reason: "That time has already passed." };
+  if (started ? end <= nowSlotKey(now) : start <= nowSlotKey(now)) {
+    return {
+      ok: false,
+      reason: started ? "The return must be later than now." : "That time has already passed.",
+    };
   }
 
   const item = items.find((i) => i.id === request.itemId);
@@ -194,6 +272,9 @@ export function validateBooking(
       conflict,
     };
   }
+
+  const adjoining = findAdjoiningOwn(request, bookings, ignoreId);
+  if (adjoining) return { ok: false, reason: ADJOINING_REASON, adjoining };
 
   return { ok: true };
 }

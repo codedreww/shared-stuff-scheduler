@@ -33,7 +33,8 @@ const PHASE_LABELS: Record<BookingPhase, string> = {
 };
 
 /**
- * One booking: what, when, its phase, and (when allowed) Edit and Cancel.
+ * One booking: what, when, its phase, and (when allowed) Edit, or Change
+ * return once it is out, and Cancel.
  * Flags bookings on items that are out of service or were removed.
  */
 function BookingRow(props: {
@@ -57,7 +58,7 @@ function BookingRow(props: {
   const phase = bookingPhase(booking, now);
   const own = booking.userId === currentUser.id;
 
-  const canEdit = !readOnly && own && phase === "upcoming" && item !== undefined;
+  const canEdit = !readOnly && own && phase !== "past" && item !== undefined;
   const canCancel = !readOnly && phase !== "past" && (own || isAdmin);
   const itemName = item?.name ?? "Removed item";
 
@@ -152,11 +153,11 @@ function BookingRow(props: {
           {canEdit && (
             <Button
               variant="outline"
-              aria-label={`Edit booking for ${itemName}`}
+              aria-label={phase === "active" ? `Change return for ${itemName}` : `Edit booking for ${itemName}`}
               onClick={(event) => props.onEdit(booking, event.currentTarget)}
             >
               <Pencil data-icon="inline-start" aria-hidden="true" />
-              Edit
+              {phase === "active" ? "Change return" : "Edit"}
             </Button>
           )}
           {canCancel && (

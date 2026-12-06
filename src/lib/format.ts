@@ -16,6 +16,15 @@ export function formatSlot(key: string): string {
   return format(slotToDate(key), "EEE d MMM HH:mm");
 }
 
+/**
+ * A range written compactly: "Tue 8 Dec 15:00 to 17:00" on one day,
+ * otherwise as formatRange.
+ */
+export function formatSpan(start: string, end: string): string {
+  if (start.slice(0, 10) === end.slice(0, 10)) return `${formatSlot(start)} to ${end.slice(11, 16)}`;
+  return formatRange(start, end);
+}
+
 /** "Tue 8 Dec 14:00 to Thu 10 Dec 10:00" */
 export function formatRange(start: string, end: string): string {
   return `${formatSlot(start)} to ${formatSlot(end)}`;

@@ -2,12 +2,13 @@ import { addDays } from "date-fns";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createSeedState } from "@/data/seed";
-import { findConflict, toDateKey, toSlotKey } from "@/lib/booking";
+import { ADJOINING_REASON, findAdjoiningOwn, findConflict, toDateKey, toSlotKey } from "@/lib/booking";
 import {
   addBooking,
   addCategory,
   addItem,
   cancelBooking,
+  PICKED_UP,
   deleteItem,
   dismissBrowseHint,
   getSessionUserId,
@@ -44,6 +45,7 @@ describe("seed data", () => {
       expect(users.some((u) => u.id === b.userId)).toBe(true);
       expect(items.some((i) => i.id === b.itemId)).toBe(true);
       expect(findConflict(b, bookings, b.id)).toBeUndefined();
+      expect(findAdjoiningOwn(b, bookings, b.id)).toBeUndefined();
     }
   });
 
@@ -90,18 +92,45 @@ describe("updateBooking", () => {
     });
   });
 
-  it("refuses a booking that has already started", () => {
-    // Seed booking 1 started yesterday and belongs to Mary.
+  it("refuses to move the pick-up of a booking that is out", () => {
+    // Seed booking 1 started yesterday at 09:00 and belongs to Mary.
     const seed = loadState().bookings.find((b) => b.id === "seed-1")!;
-    const result = updateBooking(seed.id, MARY, {
-      itemId: seed.itemId,
-      start: seed.start,
-      end: seed.end,
-    });
-    expect(result).toMatchObject({
+    const result = updateBooking(seed.id, MARY, { itemId: seed.itemId, start: slot(-1, 10), end: seed.end });
+    expect(result).toMatchObject({ ok: false, reason: PICKED_UP });
+    expect(updateBooking(seed.id, MARY, { itemId: "v-02", start: seed.start, end: seed.end })).toMatchObject({
       ok: false,
-      reason: "A booking that has started can't be changed. Cancel it instead.",
+      reason: PICKED_UP,
     });
+  });
+
+  it("lets the owner change the return of a booking that is out", () => {
+    const seed = loadState().bookings.find((b) => b.id === "seed-1")!;
+    const result = updateBooking(seed.id, MARY, { itemId: seed.itemId, start: seed.start, end: slot(2, 17) });
+    expect(result.ok).toBe(true);
+    expect(loadState().bookings.find((b) => b.id === "seed-1")?.end).toBe(slot(2, 17));
+  });
+
+  it("still checks clashes when the return of a booking that is out moves", () => {
+    // Steven has the van from day 3.
+    const seed = loadState().bookings.find((b) => b.id === "seed-1")!;
+    const result = updateBooking(seed.id, MARY, { itemId: seed.itemId, start: seed.start, end: slot(4, 9) });
+    expect(result.ok).toBe(false);
+  });
+
+  it("refuses a booking that has ended", () => {
+    const added = addBooking(farRequest());
+    if (!added.ok) throw new Error("setup failed");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(addDays(new Date(), 20));
+      const { id, itemId, start, end } = added.value;
+      expect(updateBooking(id, MARY, { itemId, start, end })).toMatchObject({
+        ok: false,
+        reason: "A booking that has ended can't be changed.",
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("reports a missing booking", () => {
@@ -110,6 +139,54 @@ describe("updateBooking", () => {
       ok: false,
       reason: "That booking no longer exists.",
     });
+  });
+});
+
+describe("back-to-back bookings by the same person", () => {
+  it("refuses one that starts when my booking ends, and names my booking", () => {
+    const first = addBooking(farRequest());
+    if (!first.ok) throw new Error("setup failed");
+    const result = addBooking({ itemId: "s-04", userId: MARY, start: slot(13, 9), end: slot(13, 17) });
+    expect(result).toMatchObject({ ok: false, reason: ADJOINING_REASON, adjoining: first.value });
+  });
+
+  it("refuses one that ends when my booking starts", () => {
+    const first = addBooking(farRequest());
+    if (!first.ok) throw new Error("setup failed");
+    const result = addBooking({ itemId: "s-04", userId: MARY, start: slot(11, 9), end: slot(12, 9) });
+    expect(result).toMatchObject({ ok: false, reason: ADJOINING_REASON, adjoining: first.value });
+  });
+
+  it("still lets someone else book straight after", () => {
+    expect(addBooking(farRequest()).ok).toBe(true);
+    expect(addBooking({ itemId: "s-04", userId: STEVEN, start: slot(13, 9), end: slot(13, 17) }).ok).toBe(true);
+  });
+
+  it("extends instead: the merged booking is saved as one", () => {
+    const first = addBooking(farRequest());
+    if (!first.ok) throw new Error("setup failed");
+    const result = updateBooking(first.value.id, MARY, { itemId: "s-04", start: slot(12, 9), end: slot(13, 17) });
+    expect(result.ok).toBe(true);
+    expect(loadState().bookings.filter((b) => b.itemId === "s-04" && b.userId === MARY)).toHaveLength(1);
+  });
+
+  it("refuses an extension that would make the loan longer than 14 days", () => {
+    const first = addBooking(farRequest()); // day 12 to day 13
+    if (!first.ok) throw new Error("setup failed");
+    // Alone, day 13 to day 27 is exactly 14 days, but it runs on from day 12.
+    expect(addBooking({ itemId: "s-04", userId: MARY, start: slot(13, 9), end: slot(27, 9) })).toMatchObject({
+      reason: ADJOINING_REASON,
+    });
+    const merged = updateBooking(first.value.id, MARY, { itemId: "s-04", start: slot(12, 9), end: slot(27, 9) });
+    expect(merged).toMatchObject({ ok: false, reason: "A booking can be 14 days at most." });
+  });
+
+  it("refuses editing one booking so it runs straight on from another of mine", () => {
+    const a = addBooking(farRequest()); // day 12 to day 13
+    const b = addBooking({ itemId: "s-04", userId: MARY, start: slot(15, 9), end: slot(16, 9) });
+    if (!a.ok || !b.ok) throw new Error("setup failed");
+    const result = updateBooking(b.value.id, MARY, { itemId: "s-04", start: slot(13, 9), end: slot(14, 9) });
+    expect(result).toMatchObject({ ok: false, reason: ADJOINING_REASON, adjoining: a.value });
   });
 });
 
