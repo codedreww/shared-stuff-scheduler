@@ -1,0 +1,164 @@
+import { useId, useMemo } from "react";
+import { format } from "date-fns";
+
+import type { BookingDraft } from "@/components/BookingDialog";
+import { TimelineRow, WEEK_DAYS, type RowContext } from "@/components/TimelineRow";
+import { toDateKey } from "@/lib/booking";
+import type { Booking, Category, Item, User } from "@/lib/booking";
+import { dateKeyToDate, formatWeekRange } from "@/lib/format";
+import { rangeDays } from "@/lib/timeline";
+import { cn } from "@/lib/utils";
+
+export type TimelineGroup = { category: Category; items: Item[] };
+
+/**
+ * Seven days at a glance: one row per item, grouped by category, seven day
+ * columns from `weekStart` (any day, usually today), bars for bookings and a
+ * "now" line.
+ */
+export function Timeline(props: {
+  weekStart: string;
+  groups: TimelineGroup[];
+  bookings: Booking[];
+  users: User[];
+  now: Date;
+  currentUserId: string;
+  isAdmin: boolean;
+  canBook: boolean;
+  onCreate(draft: BookingDraft, returnFocus: HTMLElement | null): void;
+  onBook(itemId: string, returnFocus: HTMLElement | null): void;
+  onEdit(bookingId: string, returnFocus: HTMLElement | null): void;
+  onCancel(booking: Booking, returnFocus: HTMLElement | null): void;
+}) {
+  const { weekStart, groups, bookings, users, now } = props;
+  const editHintId = useId();
+  const today = toDateKey(now);
+
+  const days = useMemo(() => rangeDays(weekStart, WEEK_DAYS), [weekStart]);
+
+  const todayIndex = days.indexOf(today);
+  const nowPct =
+    todayIndex === -1
+      ? null
+      : ((todayIndex * 24 + now.getHours() + now.getMinutes() / 60) / (WEEK_DAYS * 24)) * 100;
+
+  const userMap = useMemo(() => new Map(users.map((u) => [u.id, u])), [users]);
+
+  // Every booking, by item. Rows draw only the ones in view, but the drag
+  // preview checks for clashes against all of them.
+  const byItem = useMemo(() => {
+    const map = new Map<string, Booking[]>();
+    for (const b of bookings) {
+      const list = map.get(b.itemId) ?? [];
+      list.push(b);
+      map.set(b.itemId, list);
+    }
+    return map;
+  }, [bookings]);
+
+  const ctx: RowContext = {
+    weekStart,
+    days,
+    now,
+    nowPct,
+    currentUserId: props.currentUserId,
+    isAdmin: props.isAdmin,
+    canBook: props.canBook,
+    users: userMap,
+    editHintId,
+    onCreate: props.onCreate,
+    onBook: props.onBook,
+    onEdit: props.onEdit,
+    onCancel: props.onCancel,
+  };
+
+  return (
+    <div className="overflow-x-auto border-y">
+      <span id={editHintId} hidden>
+        Press Enter to edit your booking.
+      </span>
+      <div
+        role="table"
+        aria-label={`Bookings for ${formatWeekRange(weekStart)}`}
+        className="grid min-w-fit grid-cols-[18rem_minmax(38rem,1fr)]"
+      >
+        <div role="row" className="col-span-2 grid grid-cols-subgrid">
+          <div
+            role="columnheader"
+            className="sticky left-0 z-40 flex items-end border-r bg-background px-1 pb-2 text-xs text-muted-foreground"
+          >
+            Item
+          </div>
+          <div className="relative grid grid-cols-7">
+            {days.map((day, i) => {
+              const date = dateKeyToDate(day);
+              const isToday = day === today;
+              return (
+                <div
+                  key={day}
+                  role="columnheader"
+                  aria-current={isToday ? "date" : undefined}
+                  className={cn(
+                    "flex items-center justify-center gap-1.5 py-2.5 text-sm text-muted-foreground",
+                    i > 0 && "border-l",
+                  )}
+                >
+                  <span className={cn(isToday && "font-medium text-foreground")}>
+                    {format(date, "EEE")}
+                  </span>
+                  <span
+                    className={cn(
+                      "inline-flex h-5 min-w-5 items-center justify-center rounded-md tabular-nums",
+                      isToday && "bg-destructive px-1 font-medium text-background",
+                    )}
+                  >
+                    {format(date, "d")}
+                  </span>
+                  <span className="sr-only">
+                    {format(date, "MMMM")}
+                    {isToday && ", today"}
+                  </span>
+                </div>
+              );
+            })}
+            {nowPct !== null && (
+              <span
+                aria-hidden="true"
+                className="absolute bottom-0 z-10 size-1.5 -translate-x-1/2 rounded-full bg-destructive"
+                style={{ left: `${nowPct}%` }}
+              />
+            )}
+          </div>
+        </div>
+
+        {groups.map(({ category, items }) => (
+          <div key={category.id} role="rowgroup" className="col-span-2 grid grid-cols-subgrid">
+            <div role="row" className="col-span-2 grid grid-cols-subgrid border-t">
+              <div
+                role="rowheader"
+                aria-colspan={2}
+                className="col-span-2 px-1 pt-4 pb-1.5"
+              >
+                <span className="sticky left-1 inline-flex items-center gap-2">
+                  <span className="text-xs font-medium text-muted-foreground">{category.name}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {items.length} {items.length === 1 ? "item" : "items"}
+                  </span>
+                </span>
+              </div>
+            </div>
+            {items.map((item) => (
+              <TimelineRow
+                key={item.id}
+                item={item}
+                category={category}
+                bookings={byItem.get(item.id) ?? []}
+                ctx={ctx}
+              />
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
