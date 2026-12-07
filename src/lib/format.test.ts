@@ -6,6 +6,7 @@ import {
   formatHour,
   formatNights,
   formatRange,
+  formatShortRange,
   formatShortSlot,
   formatSlot,
   formatSpan,
@@ -91,5 +92,16 @@ describe("formatSpan", () => {
 
   it("writes both dates when the return is on another day", () => {
     expect(formatSpan("2026-12-06T15:00", "2026-12-07T09:00")).toBe("Sun 6 Dec 15:00 to Mon 7 Dec 09:00");
+  });
+});
+
+describe("formatShortRange", () => {
+  it("uses weekdays for a short loan", () => {
+    expect(formatShortRange("2026-12-08T14:00", "2026-12-10T10:00")).toBe("Tue 14:00 – Thu 10:00");
+  });
+
+  it("adds the day of the month once the weekday could repeat", () => {
+    expect(formatShortRange("2026-12-09T07:00", "2026-12-16T17:00")).toBe("Wed 9 07:00 – Wed 16 17:00");
+    expect(formatShortRange("2026-12-09T17:00", "2026-12-16T07:00")).toBe("Wed 9 17:00 – Wed 16 07:00");
   });
 });

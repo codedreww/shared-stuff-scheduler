@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { bookingPhase, isItemFree, nights, parseSlotKey, toDateKey } from "@/lib/booking";
 import type { Booking, Category, Item, User } from "@/lib/booking";
-import { formatNights, formatRange, formatShortSlot, initials } from "@/lib/format";
+import { formatNights, formatRange, formatShortRange, initials } from "@/lib/format";
 import { barFor, draftRange, slotAt } from "@/lib/timeline";
 import { cn } from "@/lib/utils";
 
@@ -298,7 +298,7 @@ function BookingBar(props: { booking: Booking; item: Item; ctx: RowContext }) {
             </span>
           </span>
           <span className="hidden truncate text-[11px] opacity-80 @min-[9rem]:block">
-            {formatShortSlot(booking.start)} – {formatShortSlot(booking.end)}
+            {formatShortRange(booking.start, booking.end)}
           </span>
         </span>
       </PopoverTrigger>

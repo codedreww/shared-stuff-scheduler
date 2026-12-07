@@ -141,7 +141,7 @@ function ItemDetails(props: {
       <div
         ref={formRef}
         tabIndex={-1}
-        className="grid min-h-0 flex-1 content-start gap-5 overflow-y-auto overscroll-contain p-4 outline-none **:data-[slot=dialog-footer]:rounded-none **:data-[slot=dialog-footer]:border-b"
+        className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain p-4 outline-none [&>form]:flex [&>form]:flex-1 [&>form]:flex-col **:data-[slot=dialog-footer]:mt-auto **:data-[slot=dialog-footer]:rounded-none"
       >
         <BookingForm draft={draft} backLabel="Back" onDone={() => setDraft(null)} />
       </div>

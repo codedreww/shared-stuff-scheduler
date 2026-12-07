@@ -18,15 +18,17 @@ const seedCategories: Category[] = [
   { id: "starlink", name: "StarLink units", icon: "satellite", color: "orange" },
 ];
 
+// Photos are files in `public/items/`, so they cost no localStorage space.
 const seedItems: Item[] = [
   {
     id: "v-01",
     code: "V-01",
-    name: "Ford Transit Van",
+    name: "Ford F-150",
     categoryId: "vehicles",
-    description: "Long-wheelbase cargo van with roof racks. Fuel card in the glovebox.",
+    description: "Crew-cab pickup with an open load bed. Fuel card in the glovebox.",
     location: "Bay 3",
     status: "active",
+    photo: "/items/ford-f150.jpg",
   },
   {
     id: "v-02",
@@ -36,6 +38,7 @@ const seedItems: Item[] = [
     description: "Double-cab pickup with a canopy, suited to site visits off the road.",
     location: "Bay 4",
     status: "active",
+    photo: "/items/toyota-hilux.jpg",
   },
   {
     id: "v-03",
@@ -45,6 +48,7 @@ const seedItems: Item[] = [
     description: "Electric hatchback for town trips. Charge cable is in the boot.",
     location: "Visitor car park, space 12",
     status: "active",
+    photo: "/items/nissan-leaf.jpg",
   },
   {
     id: "p-01",
@@ -54,6 +58,7 @@ const seedItems: Item[] = [
     description: "1080p projector with HDMI and USB-C cables, in a padded carry case.",
     location: "Equipment room, shelf A",
     status: "active",
+    photo: "/items/epson-projector.jpg",
   },
   {
     id: "p-02",
@@ -63,6 +68,7 @@ const seedItems: Item[] = [
     description: "Portable projector. The lamp has failed and is waiting on a replacement.",
     location: "Equipment room, shelf A",
     status: "out_of_service",
+    photo: "/items/benq-projector.jpg",
   },
   {
     id: "s-01",
@@ -72,6 +78,7 @@ const seedItems: Item[] = [
     description: "Satellite internet kit for off-site work, with a 12V power adapter.",
     location: "Equipment room, shelf C",
     status: "active",
+    photo: "/items/starlink-mini.jpg",
   },
   {
     id: "s-02",
@@ -81,6 +88,7 @@ const seedItems: Item[] = [
     description: "Satellite internet kit for off-site work, with a 12V power adapter.",
     location: "Equipment room, shelf C",
     status: "active",
+    photo: "/items/starlink-mini.jpg",
   },
   {
     id: "s-03",
@@ -90,6 +98,7 @@ const seedItems: Item[] = [
     description: "Full-size dish and tripod, for longer stays at remote sites.",
     location: "Equipment room, shelf D",
     status: "active",
+    photo: "/items/starlink-standard.jpg",
   },
   {
     id: "s-04",
@@ -99,6 +108,7 @@ const seedItems: Item[] = [
     description: "Full-size dish and tripod, for longer stays at remote sites.",
     location: "Equipment room, shelf D",
     status: "active",
+    photo: "/items/starlink-standard.jpg",
   },
 ];
 

@@ -47,6 +47,18 @@ export function formatShortSlot(key: string): string {
   return format(slotToDate(key), "EEE HH:mm");
 }
 
+/**
+ * A range for a timeline bar: "Tue 14:00 – Thu 10:00". Six days or more adds
+ * the day of the month, "Wed 9 07:00 – Wed 16 17:00", because the loan can
+ * then end on the weekday it started on.
+ */
+export function formatShortRange(start: string, end: string): string {
+  const days = (slotToDate(end).getTime() - slotToDate(start).getTime()) / 86_400_000;
+  if (days < 6) return `${formatShortSlot(start)} – ${formatShortSlot(end)}`;
+  const long = (key: string) => format(slotToDate(key), "EEE d HH:mm");
+  return `${long(start)} – ${long(end)}`;
+}
+
 /** The local Date at midnight of a date key "2026-12-08". */
 export function dateKeyToDate(dateKey: string): Date {
   const [year, month, day] = dateKey.split("-").map(Number);

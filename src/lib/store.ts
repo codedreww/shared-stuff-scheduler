@@ -2,7 +2,7 @@
 
 import { createSeedState } from "@/data/seed";
 import { bookingPhase, nowSlotKey, validateBooking, validateReturnChange } from "@/lib/booking";
-import { isPhotoDataUrl } from "@/lib/photo";
+import { isItemPhoto } from "@/lib/photo";
 import type {
   Booking,
   BookingRequest,
@@ -103,7 +103,7 @@ function isItem(i: unknown): i is Item {
     isRow(i) &&
     hasStrings(i, ["id", "code", "name", "categoryId", "description", "location"]) &&
     isOneOf(i.status, STATUSES) &&
-    (i.photo === undefined || isPhotoDataUrl(i.photo))
+    (i.photo === undefined || isItemPhoto(i.photo))
   );
 }
 
@@ -391,7 +391,7 @@ function checkItem(state: AppState, item: ItemInput, ownId?: string): string | n
   if (!state.categories.some((c) => c.id === item.categoryId)) {
     return "Choose a category.";
   }
-  if (item.photo !== undefined && !isPhotoDataUrl(item.photo)) {
+  if (item.photo !== undefined && !isItemPhoto(item.photo)) {
     return "That photo can't be used. Choose another.";
   }
   return null;

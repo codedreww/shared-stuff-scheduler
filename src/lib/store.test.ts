@@ -489,6 +489,7 @@ describe("item photos", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   const PHOTO = "data:image/jpeg;base64,QUJD";
+  const SEED_PHOTO = "/items/ford-f150.jpg";
 
   it("saves, replaces and removes a photo", async () => {
     const data = stubStorage(JSON.stringify(createSeedState(new Date())));
@@ -522,7 +523,7 @@ describe("item photos", () => {
       ok: false,
       reason: fresh.PHOTO_TOO_LARGE,
     });
-    expect(fresh.loadState().items.find((i) => i.id === "v-01")?.photo).toBeUndefined();
+    expect(fresh.loadState().items.find((i) => i.id === "v-01")?.photo).toBe(SEED_PHOTO);
     expect(data.get("shared-stuff-scheduler:v2")).not.toContain(PHOTO);
 
     const added = fresh.addItem(
@@ -533,12 +534,12 @@ describe("item photos", () => {
     expect(fresh.loadState().items.some((i) => i.code === "X-01")).toBe(false);
   });
 
-  it("re-seeds when a saved photo is not an image data URL", async () => {
+  it("re-seeds when a saved photo is neither an upload nor an example photo", async () => {
     const saved = createSeedState(new Date());
     const items = saved.items.map((i) => (i.id === "v-01" ? { ...i, photo: "javascript:alert(1)" } : i));
     stubStorage(JSON.stringify({ ...saved, items }));
     const fresh = await freshStore();
-    expect(fresh.loadState().items.find((i) => i.id === "v-01")?.photo).toBeUndefined();
+    expect(fresh.loadState().items.find((i) => i.id === "v-01")?.photo).toBe(SEED_PHOTO);
   });
 
   it("keeps a valid saved photo", async () => {

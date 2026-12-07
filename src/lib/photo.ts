@@ -30,6 +30,15 @@ export function isImageType(type: string): boolean {
   return type.startsWith("image/");
 }
 
+/**
+ * True for a photo an item may carry: one an admin uploaded (stored as an
+ * image data URL) or one of the example photos shipped in `public/items/`.
+ * Anything else, such as an outside URL, is refused.
+ */
+export function isItemPhoto(value: unknown): value is string {
+  return isPhotoDataUrl(value) || (typeof value === "string" && /^\/items\/[a-z0-9-]+\.jpg$/.test(value));
+}
+
 export function isPhotoDataUrl(value: unknown): value is string {
   return typeof value === "string" && value.startsWith("data:image/");
 }

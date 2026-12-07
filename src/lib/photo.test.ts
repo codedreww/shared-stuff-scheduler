@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dataUrlBytes, fitWithin, isImageType, isPhotoDataUrl } from "@/lib/photo";
+import { dataUrlBytes, fitWithin, isImageType, isItemPhoto, isPhotoDataUrl } from "@/lib/photo";
 
 describe("fitWithin", () => {
   it("shrinks a landscape photo so its width is the maximum", () => {
@@ -45,5 +45,13 @@ describe("image checks", () => {
     expect(isPhotoDataUrl("data:text/html;base64,QUJD")).toBe(false);
     expect(isPhotoDataUrl("https://example.com/a.jpg")).toBe(false);
     expect(isPhotoDataUrl(42)).toBe(false);
+  });
+
+  it("accepts uploaded photos and the shipped example photos, nothing else", () => {
+    expect(isItemPhoto("data:image/jpeg;base64,QUJD")).toBe(true);
+    expect(isItemPhoto("/items/ford-f150.jpg")).toBe(true);
+    expect(isItemPhoto("https://example.com/items/a.jpg")).toBe(false);
+    expect(isItemPhoto("/items/../secret.jpg")).toBe(false);
+    expect(isItemPhoto("javascript:alert(1)")).toBe(false);
   });
 });

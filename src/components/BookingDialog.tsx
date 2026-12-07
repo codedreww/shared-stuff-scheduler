@@ -171,7 +171,7 @@ export function BookingForm(props: {
       : validateBooking(request, state.bookings, state.items, now, ignoreId);
     if (check.ok) {
       const length = formatNights(nights(start, end));
-      return { kind: "ok", text: `Available · ${length} · ${formatRange(start, end)}` };
+      return { kind: "ok", text: `Available · ${length} · ${formatSpan(start, end)}` };
     }
     if (check.adjoining && !editing) return describeExtension(check.adjoining, item);
 
@@ -257,7 +257,7 @@ export function BookingForm(props: {
     const itemName = state.items.find((i) => i.id === itemId)?.name ?? "Item";
     const message = pickedUp
       ? `${itemName} now due back ${formatSlot(end)}`
-      : `${itemName} ${draft.bookingId ? "booking updated" : "booked"}: ${formatRange(start, end)}`;
+      : `${itemName} ${draft.bookingId ? "booking updated" : "booked"}: ${formatSpan(start, end)}`;
     if (apply(result, message)) {
       if (!draft.bookingId) onBooked?.();
       setFrozen(status);
