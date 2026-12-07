@@ -1,6 +1,3 @@
-// Lists and wording for the dashboard and the bookings pages.
-// Pure: no React, no storage, no clock (`now` is a parameter).
-
 import { bookingPhase, parseSlotKey, toDateKey, toSlotKey } from "@/lib/booking";
 import type { Booking, BookingPhase, Category, Item, User } from "@/lib/booking";
 import { formatHour, formatSlot } from "@/lib/format";
@@ -166,7 +163,6 @@ export function itemStatusCounts(
   return counts;
 }
 
-/** What an item is doing right now. */
 export type ItemNow =
   | { kind: "free" }
   | { kind: "out"; booking: Booking }

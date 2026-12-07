@@ -1,9 +1,5 @@
-// Sizing rules for item photos. Pure: no DOM, no canvas, no storage.
-// The canvas work that uses these lives in photo-resize.ts.
-
 /** The longest side of a saved photo, in pixels. */
 export const PHOTO_MAX_SIDE = 960;
-/** JPEG quality used when re-encoding. */
 export const PHOTO_QUALITY = 0.8;
 /** A resized photo larger than this is refused, to keep localStorage usable. */
 export const PHOTO_MAX_BYTES = 400 * 1024;
@@ -34,7 +30,6 @@ export function isImageType(type: string): boolean {
   return type.startsWith("image/");
 }
 
-/** True for a value that may be stored as an item photo. */
 export function isPhotoDataUrl(value: unknown): value is string {
   return typeof value === "string" && value.startsWith("data:image/");
 }

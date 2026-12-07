@@ -86,12 +86,10 @@ export function parseSlotKey(key: string): { date: string; hour: number } {
   return { date: key.slice(0, 10), hour: Number(key.slice(11, 13)) };
 }
 
-/** The slot key of the hour that `now` falls in. */
 export function nowSlotKey(now: Date): string {
   return toSlotKey(toDateKey(now), now.getHours());
 }
 
-/** True for a well-formed slot key such as "2026-12-08T14:00". */
 function isSlotKey(key: string): boolean {
   return SLOT_KEY.test(key);
 }
@@ -140,7 +138,6 @@ export function findConflict(
   return undefined;
 }
 
-/** True when nothing else is booked on this item between start and end. */
 export function isItemFree(
   itemId: string,
   start: string,
@@ -281,7 +278,6 @@ function checkRules(
 
 export type BookingPhase = "upcoming" | "active" | "past";
 
-/** Whether a booking is yet to start, under way, or finished. */
 export function bookingPhase(
   booking: Pick<Booking, "start" | "end">,
   now: Date,
@@ -296,15 +292,6 @@ export function bookingPhase(
 export function nights(start: string, end: string): number {
   const days = (key: string) => hoursOf(toSlotKey(parseSlotKey(key).date, 0)) / 24;
   return days(end) - days(start);
-}
-
-/** The booking under way on an item right now, if any. */
-export function currentBooking(
-  itemId: string,
-  bookings: Booking[],
-  now: Date,
-): Booking | undefined {
-  return bookings.find((b) => b.itemId === itemId && bookingPhase(b, now) === "active");
 }
 
 /** The soonest booking on an item that has not started yet, if any. */

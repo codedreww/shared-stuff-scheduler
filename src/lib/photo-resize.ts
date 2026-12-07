@@ -1,6 +1,3 @@
-// Turns a chosen file into a small JPEG data URL, in the browser. Not pure:
-// it decodes the image and draws it on a canvas. The size rules are in photo.ts.
-
 import {
   PHOTO_MAX_BYTES,
   PHOTO_MAX_SIDE,
@@ -12,9 +9,9 @@ import {
 
 export type PhotoResult = { ok: true; dataUrl: string } | { ok: false; reason: string };
 
-export const NOT_AN_IMAGE = "That file isn't an image. Choose a JPEG, PNG or similar photo.";
-export const UNREADABLE = "That image couldn't be opened. Try another photo.";
-export const STILL_TOO_LARGE = "That photo is still too large after resizing. Try a smaller one.";
+const NOT_AN_IMAGE = "That file isn't an image. Choose a JPEG, PNG or similar photo.";
+const UNREADABLE = "That image couldn't be opened. Try another photo.";
+const STILL_TOO_LARGE = "That photo is still too large after resizing. Try a smaller one.";
 
 /** Loads an image file into something a canvas can draw, with its size. */
 async function decode(file: File): Promise<{ source: CanvasImageSource; width: number; height: number; done(): void }> {

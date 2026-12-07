@@ -1,7 +1,3 @@
-// What every page needs: the data, who is signed in, and which page is open.
-// App.tsx builds the value with useAppValue and provides it; pages read it
-// with useApp.
-
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -24,9 +20,7 @@ export type AppContextValue = {
   setPage(page: Page): void;
   /** Category Browse should open filtered to; null for all. Set by openBrowse. */
   browseCategoryId: string | null;
-  /** Goes to Browse, filtered to one category when given. */
   openBrowse(categoryId?: string): void;
-  /** The open item details panel, or null. */
   itemDetail: ItemDetail | null;
   /** Opens the details panel for an item, from any page. "availability" starts at its next 7 days. */
   openItem(itemId: string, section?: ItemDetail["section"]): void;

@@ -1,5 +1,3 @@
-// Tracks whether the person is moving around with the keyboard or a pointer.
-
 /**
  * Sets `data-input="keyboard"` on <html> after a Tab press and
  * `data-input="pointer"` once the mouse or a finger is used again. The

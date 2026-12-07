@@ -45,7 +45,6 @@ export function TimelineRow(props: {
   const { weekStart, days, now } = ctx;
   const today = toDateKey(now);
   const bookable = item.status === "active";
-  // Whether this person can start a booking on this row.
   const creatable = bookable && ctx.canBook;
 
   const trackRef = useRef<HTMLDivElement>(null);

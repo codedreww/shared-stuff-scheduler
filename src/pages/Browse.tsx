@@ -17,7 +17,6 @@ import { draftRange, firstFreeDraft, shiftDate } from "@/lib/timeline";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
 
-/** Find an item, see its week, and book it. */
 export function Browse() {
   const { state, currentUser, isAdmin, canBook, browseCategoryId } = useApp();
   const now = useNow();
@@ -275,7 +274,6 @@ export function Browse() {
         booking={cancelTarget}
         onClose={() => setCancelTarget(null)}
         onConfirm={(booking) => {
-          // A cancelled bar is gone, so focus goes to that item's Book button.
           cancelledItemId.current = bookingPhase(booking, now) === "active" ? null : booking.itemId;
         }}
         finalFocus={() => {
@@ -288,7 +286,6 @@ export function Browse() {
   );
 }
 
-/** A rounded toggle button for filters. */
 /**
  * The category chips on one line. When there are more than fit they scroll
  * sideways: the cut-off edge fades out and an arrow steps along. The arrows

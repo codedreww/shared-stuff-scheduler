@@ -82,8 +82,8 @@ export function slotAt(
 }
 
 /** Usual pick-up and return hours for a booking started from the timeline. */
-export const DEFAULT_PICKUP_HOUR = 9;
-export const DEFAULT_RETURN_HOUR = 17;
+const DEFAULT_PICKUP_HOUR = 9;
+const DEFAULT_RETURN_HOUR = 17;
 
 /**
  * The booking range for a click (one day) or a drag (first to last day) on
@@ -148,7 +148,6 @@ export function shiftDate(dateKey: string, days: number): string {
   return parseSlotKey(addHours(toSlotKey(dateKey, 12), 24 * days)).date;
 }
 
-/** The `count` date keys of a timeline range starting on `startDate`. */
 export function rangeDays(startDate: string, count: number): string[] {
   return Array.from({ length: count }, (_, i) => shiftDate(startDate, i));
 }

@@ -1,5 +1,3 @@
-// Display helpers. Pure: no React, no storage, no clock.
-
 import { format } from "date-fns";
 
 import { parseSlotKey } from "@/lib/booking";

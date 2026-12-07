@@ -236,13 +236,14 @@ function ItemDetails(props: {
         </section>
       </div>
 
-      {/* Phones: Book across the full width, the others side by side under it. */}
+      {/* Phones: Book across the full width with Close under it. Admins can't
+          book, so they get Close and Edit side by side instead. */}
       <DialogFooter className="m-0 shrink-0 rounded-none pb-[max(1rem,env(safe-area-inset-bottom))] max-sm:grid max-sm:grid-cols-2">
         <Button variant="outline" className={cn(!isAdmin && "max-sm:col-span-2")} onClick={closeItem}>
           Close
         </Button>
         {isAdmin && (
-          <Button variant="outline" className="max-sm:col-start-1 max-sm:row-start-2" onClick={() => setEditTarget({ itemId: item.id })}>
+          <Button variant="outline" onClick={() => setEditTarget({ itemId: item.id })}>
             <Pencil data-icon="inline-start" aria-hidden="true" />
             Edit item
           </Button>

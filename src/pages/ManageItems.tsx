@@ -48,7 +48,6 @@ import { cn } from "@/lib/utils";
 
 type Confirm = { kind: "out-of-service" | "delete"; item: Item };
 
-/** The admin's catalogue: add, edit, take out of service, delete. */
 export function ManageItems() {
   const { state, currentUser, apply } = useApp();
   const now = useNow();
@@ -76,7 +75,6 @@ export function ManageItems() {
     return { active, upcoming };
   };
   const live = (item: Item) => liveBookingCount(item.id, state.bookings, now);
-  /** True while the item is out with someone. */
   const out = (item: Item) => itemNow(item, state.bookings, now).kind === "out";
 
   const actions: RowActions = {

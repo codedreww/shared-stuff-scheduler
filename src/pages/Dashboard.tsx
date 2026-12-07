@@ -214,7 +214,6 @@ function Summary(props: { active: Booking[]; upcoming: Booking[]; free: number; 
   );
 }
 
-/** The admin's view of everyone's loans today. */
 function CompanyToday() {
   const { state, setPage } = useApp();
   const now = useNow();
@@ -333,7 +332,6 @@ function TodayList(props: { bookings: Booking[]; kind: "pick-up" | "return"; emp
   );
 }
 
-/** A heading with an optional action on the right, then its content. */
 function Section(props: { title: string; action?: ReactNode; className?: string; children: ReactNode }) {
   return (
     <section className={props.className}>

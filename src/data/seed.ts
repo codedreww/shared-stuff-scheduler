@@ -4,7 +4,7 @@ import { toDateKey, toSlotKey } from "@/lib/booking";
 import type { Booking, Category, Item, User } from "@/lib/booking";
 import type { AppState } from "@/lib/store";
 
-export const seedUsers: User[] = [
+const seedUsers: User[] = [
   { id: "u1", name: "John Doe", role: "admin" },
   { id: "u2", name: "Mary Doe", role: "employee" },
   { id: "u3", name: "Steven Doe", role: "employee" },
@@ -12,13 +12,13 @@ export const seedUsers: User[] = [
   { id: "u5", name: "Priya Doe", role: "employee" },
 ];
 
-export const seedCategories: Category[] = [
+const seedCategories: Category[] = [
   { id: "vehicles", name: "Vehicles", icon: "car", color: "blue" },
   { id: "projectors", name: "Projectors", icon: "projector", color: "violet" },
   { id: "starlink", name: "StarLink units", icon: "satellite", color: "orange" },
 ];
 
-export const seedItems: Item[] = [
+const seedItems: Item[] = [
   {
     id: "v-01",
     code: "V-01",
@@ -109,7 +109,7 @@ export const seedItems: Item[] = [
  * to show. Nothing is booked on P-02, which is out of service, and
  * nothing by John, the admin, who can't hold bookings.
  */
-export function createSeedBookings(today: Date): Booking[] {
+function createSeedBookings(today: Date): Booking[] {
   const slot = (offset: number, hour: number) =>
     toSlotKey(toDateKey(addDays(today, offset)), hour);
   const booking = (
@@ -149,7 +149,6 @@ export function createSeedBookings(today: Date): Booking[] {
   ];
 }
 
-/** The full example data set, with bookings dated relative to `today`. */
 export function createSeedState(today: Date): AppState {
   return {
     users: seedUsers,

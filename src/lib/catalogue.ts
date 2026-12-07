@@ -1,6 +1,3 @@
-// Helpers for managing the item catalogue.
-// Pure: no React, no storage, no clock.
-
 import type { Category, CategoryIcon as CategoryIconName, Item } from "@/lib/booking";
 
 const CODE = /^([A-Za-z]+)-?(\d+)$/;

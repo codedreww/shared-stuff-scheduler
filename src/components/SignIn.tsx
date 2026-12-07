@@ -6,7 +6,6 @@ import { RoleBadge } from "@/components/RoleBadge";
 import { UserAvatar } from "@/components/UserAvatar";
 import type { User } from "@/lib/booking";
 
-/** The person picker shown when nobody is signed in. */
 export function SignIn(props: { users: User[]; onSignIn(userId: string): void }) {
   // Admins first, then everyone else in their seeded order.
   const users = [...props.users].sort(

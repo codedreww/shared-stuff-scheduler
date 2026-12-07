@@ -18,19 +18,17 @@ export const NAV_ITEMS: NavItem[] = [
   { page: "items", label: "Manage items", icon: Boxes, adminOnly: true },
 ];
 
-export const PAGE_TITLES: Record<Page, string> = {
+const PAGE_TITLES: Record<Page, string> = {
   dashboard: "Dashboard",
   browse: "Browse",
   bookings: "My bookings",
   items: "Manage items",
 };
 
-/** The name of a nav entry for this person. */
 export function navLabel(item: NavItem, isAdmin: boolean): string {
   return (isAdmin && item.adminLabel) || item.label;
 }
 
-/** The browser tab title of a page for this person. */
 export function pageTitle(page: Page, isAdmin: boolean): string {
   const item = NAV_ITEMS.find((i) => i.page === page);
   return item ? navLabel(item, isAdmin) : PAGE_TITLES[page];

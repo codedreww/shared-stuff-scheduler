@@ -24,7 +24,7 @@ export function AppLogo(props: { className?: string }) {
       <LogoMark />
       <div className="leading-tight">
         <p className="text-sm font-semibold tracking-tight">Shared Stuff</p>
-        <p className="text-xs text-muted-foreground">Loan scheduler</p>
+        <p className="text-xs text-muted-foreground">Scheduler</p>
       </div>
     </div>
   );

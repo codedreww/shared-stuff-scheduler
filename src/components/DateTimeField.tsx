@@ -28,12 +28,10 @@ export function DateTimeField(props: {
   date: string;
   hour: number;
   minDate: string;
-  /** The last day that can be picked, if there is one. */
   maxDate?: string;
   invalid?: boolean;
   /** Shows the value but stops it being changed, e.g. a pick-up that has passed. */
   disabled?: boolean;
-  /** A short note under the controls. */
   hint?: string;
   onChange(date: string, hour: number): void;
 }) {

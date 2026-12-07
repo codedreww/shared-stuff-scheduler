@@ -530,7 +530,6 @@ function ItemForm(props: { target: ItemDialogTarget; onDone(): void }) {
   );
 }
 
-/** A label, a control, and an error or hint underneath. */
 function Field(props: {
   label: string;
   htmlFor?: string;

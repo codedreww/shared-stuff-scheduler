@@ -15,7 +15,6 @@ import type {
   User,
 } from "@/lib/booking";
 
-/** Everything that can change. */
 export type AppState = {
   users: User[];
   categories: Category[];
@@ -34,14 +33,12 @@ export type StoreResult<T = undefined> =
       adjoining?: Booking;
     };
 
-/** The fields of an item that the admin fills in. */
 export type ItemInput = Omit<Item, "id">;
 
 /** Exported so the UI can listen for changes made in another tab. */
 export const STORAGE_KEY = "shared-stuff-scheduler:v2";
-export const SESSION_KEY = "shared-stuff-scheduler:session";
-/** Ids of the people who have dismissed the "how to book" hint on Browse. */
-export const HINT_KEY = "shared-stuff-scheduler:browse-hint-dismissed";
+const SESSION_KEY = "shared-stuff-scheduler:session";
+const HINT_KEY = "shared-stuff-scheduler:browse-hint-dismissed";
 
 /** Used when localStorage is unavailable (e.g. some private windows) or full. */
 let memoryFallback: AppState | null = null;
@@ -80,12 +77,10 @@ function isRow(value: unknown): value is Row {
   return typeof value === "object" && value !== null;
 }
 
-/** True when every named field of `row` is a string. */
 function hasStrings(row: Row, fields: string[]): boolean {
   return fields.every((f) => typeof row[f] === "string");
 }
 
-/** True when `value` is one of the keys of `allowed`. */
 function isOneOf(value: unknown, allowed: Record<string, true>): boolean {
   return typeof value === "string" && Object.hasOwn(allowed, value);
 }
@@ -192,7 +187,6 @@ export function loadState(): AppState {
   return seeded;
 }
 
-/** Throws away all changes and restores the example data. */
 export function resetState(): AppState {
   const seeded = createSeedState(new Date());
   write(seeded);
@@ -238,7 +232,6 @@ export function isBrowseHintDismissed(): boolean {
   }
 }
 
-/** Stops showing the Browse hint in this browser. */
 export function dismissBrowseHint(): void {
   memoryHintDismissed = true;
   try {
@@ -411,7 +404,6 @@ function withoutEmptyPhoto(item: Item): Item {
   return rest;
 }
 
-/** Adds an item to the catalogue. Admin only. */
 export function addItem(input: ItemInput, actorId: string): StoreResult<Item> {
   const state = loadState();
   if (!isAdmin(state, actorId)) return fail(state, NOT_ADMIN);
@@ -504,7 +496,6 @@ export function deleteItem(itemId: string, actorId: string): StoreResult {
   return succeed(next);
 }
 
-/** Adds an item category. Admin only. */
 export function addCategory(
   input: Omit<Category, "id">,
   actorId: string,

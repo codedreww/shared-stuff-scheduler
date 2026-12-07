@@ -13,7 +13,6 @@ export function StatusDot(props: { tone: StatusTone; className?: string }) {
   );
 }
 
-/** A coloured dot, then the status in plain text. */
 export function StatusBadge(props: { tone: StatusTone; children: ReactNode; className?: string }) {
   return (
     <span

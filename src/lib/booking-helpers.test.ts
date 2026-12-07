@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   addHours,
-  currentBooking,
   firstBookableHour,
   freeAlternatives,
   keepDuration,
@@ -31,7 +30,7 @@ const b = (id: string, itemId: string, start: string, end: string): Booking => (
 // Mon 7 Dec 2026, 10:30 local time.
 const NOW = new Date(2026, 11, 7, 10, 30);
 
-describe("currentBooking and nextBooking", () => {
+describe("nextBooking", () => {
   const bookings = [
     b("past", "van", "2026-12-01T09:00", "2026-12-02T09:00"),
     b("now", "van", "2026-12-06T09:00", "2026-12-08T17:00"),
@@ -39,11 +38,6 @@ describe("currentBooking and nextBooking", () => {
     b("soon", "van", "2026-12-09T09:00", "2026-12-10T17:00"),
     b("other", "car", "2026-12-08T09:00", "2026-12-08T17:00"),
   ];
-
-  it("finds the booking under way", () => {
-    expect(currentBooking("van", bookings, NOW)?.id).toBe("now");
-    expect(currentBooking("car", bookings, NOW)).toBeUndefined();
-  });
 
   it("finds the soonest upcoming booking, whatever the list order", () => {
     expect(nextBooking("van", bookings, NOW)?.id).toBe("soon");

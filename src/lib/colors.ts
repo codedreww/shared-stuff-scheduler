@@ -57,27 +57,6 @@ export const statusDotClasses: Record<StatusTone, string> = {
   due: "bg-status-due",
 };
 
-/** Text in the status hue, readable on cards and on the soft tint. */
-export const statusTextClasses: Record<StatusTone, string> = {
-  free: "text-status-free-text",
-  out: "text-status-out-text",
-  upcoming: "text-status-upcoming-text",
-  returned: "text-status-returned-text",
-  off: "text-status-off-text",
-  due: "text-status-due-text",
-};
-
-/** Tinted tile with text in the status hue, for icon tiles. */
-export const statusSoftClasses: Record<StatusTone, string> = {
-  free: "bg-status-free-soft text-status-free-text",
-  out: "bg-status-out-soft text-status-out-text",
-  upcoming: "bg-status-upcoming-soft text-status-upcoming-text",
-  returned: "bg-status-returned-soft text-status-returned-text",
-  off: "bg-status-off-soft text-status-off-text",
-  due: "bg-status-due-soft text-status-due-text",
-};
-
-/** The hue of each booking phase. */
 export const PHASE_TONES = { active: "out", upcoming: "upcoming", past: "returned" } as const satisfies Record<
   "active" | "upcoming" | "past",
   StatusTone
